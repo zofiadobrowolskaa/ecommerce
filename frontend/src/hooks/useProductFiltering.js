@@ -71,8 +71,8 @@ const useProductFiltering = (products) => {
 
     // map category names (UI) to database IDs (backend)
     const categoryMap = {
-      "Rings": 1,
-      "Earrings": 2,
+      "Earrings": 1,
+      "Rings": 2,
       "Necklaces": 3,
       "Bracelets": 4
     };
