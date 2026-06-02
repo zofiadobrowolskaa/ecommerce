@@ -1,26 +1,21 @@
-# one-shot Job that populates the catalog by hitting the gateway saga.
-# this satisfies the "use a Job for initialization" half of W7
-# (in addition to the pg-service initContainer that runs db migrations).
+# one-shot job that populates products into both databases by hitting the gateway saga
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: seeder
   namespace: {{ .Values.namespace }}
   annotations:
-    # helm hook orchestration: run as a post-install + post-upgrade hook,
-    # delete the previous instance before re-running so re-installs work.
+    # helm hook: run after install/upgrade, delete the old job before re-running
     "helm.sh/hook": post-install,post-upgrade
     "helm.sh/hook-delete-policy": before-hook-creation
 spec:
-  # retry the whole job up to 3 times if the seed script exits non-zero
+  # retry the whole job up to 3 times if the seed script fails
   backoffLimit: 3
   template:
     spec:
-      # OnFailure only restarts the failed container, not the whole pod
+      # OnFailure restarts only the failed container, not the whole pod
       restartPolicy: OnFailure
-      # init container blocks until /health on the gateway answers 200 —
-      # avoids racing with the gateway pod startup.
-      # this is a textbook example of "Job + initContainer to wait for dependencies".
+      # wait until the gateway answers /health before seeding
       initContainers:
       - name: wait-for-gateway
         image: curlimages/curl:8.10.1
@@ -28,20 +23,21 @@ spec:
         - sh
         - -c
         - |
+          # poll until /health returns 2xx
           until curl -fsS http://api-gateway:3000/health; do
             echo "waiting for api-gateway..."
             sleep 2
           done
       containers:
       - name: seeder
-        # reuses the api-gateway image; seed-products.js + products.json are bundled there
+        # reuses the api-gateway image; seed-products.js + products.json are bundled in it
         image: {{ include "aura.image" (dict "service" "api-gateway" "root" .) }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         command: ["node", "seed-products.js"]
         env:
         - name: SEED_GATEWAY_URL
           value: "http://api-gateway:3000"
-        # same non-root + hardening as the long-running pods
+        # non-root + drop all capabilities (same hardening as the app pods)
         securityContext:
           runAsNonRoot: true
           runAsUser: 100
