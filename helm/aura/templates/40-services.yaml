@@ -1,10 +1,15 @@
-# cluster services; namespace parameterized so the chart can target any ns
+# every service below uses ClusterIP/Headless - visible only INSIDE the cluster.
+# external traffic enters only through the Ingress (50-ingress.yaml).
+
+# headless = no shared virtual ip; instead dns returns the real pod ip directly.
+# required by the postgres statefulset so each pod gets a stable dns name (like "postgres-0.postgres")
 apiVersion: v1
 kind: Service
 metadata:
   name: postgres
   namespace: {{ .Values.namespace }}
 spec:
+  # None = no virtual ip in front of the pod (= headless)
   clusterIP: None
   selector:
     app: postgres
@@ -25,6 +30,9 @@ spec:
   - port: 27017
     targetPort: 27017
 ---
+# redis service: regular ClusterIP - kubernetes gives it a virtual ip + dns name.
+# api-gateway connects through the dns name "redis:6379"
+# and kubernetes forwards the traffic to the redis pod behind the scenes.
 apiVersion: v1
 kind: Service
 metadata:
@@ -37,6 +45,7 @@ spec:
   - port: 6379
     targetPort: 6379
 ---
+# pg-service: load-balances requests from api-gateway across the 2 deployment replicas
 apiVersion: v1
 kind: Service
 metadata:
@@ -49,6 +58,7 @@ spec:
   - port: 3001
     targetPort: 3001
 ---
+# mongo-service: load-balances requests from api-gateway across the 2 deployment replicas
 apiVersion: v1
 kind: Service
 metadata:
@@ -61,6 +71,7 @@ spec:
   - port: 3002
     targetPort: 3002
 ---
+# api-gateway service: receives traffic from the ingress controller
 apiVersion: v1
 kind: Service
 metadata:
@@ -73,6 +84,7 @@ spec:
   - port: 3000
     targetPort: 3000
 ---
+# frontend service: receives traffic from the ingress controller
 apiVersion: v1
 kind: Service
 metadata:

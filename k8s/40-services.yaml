@@ -1,16 +1,15 @@
-# every service below is ClusterIP. nothing here is exposed outside the cluster.
-# external traffic enters only through the Ingress (see 50-ingress.yaml).
-# this is what proves the "internal traffic via Service, external via Ingress" requirement.
+# every service below uses ClusterIP/Headless - visible only INSIDE the cluster.
+# external traffic enters only through the Ingress (50-ingress.yaml).
 
-# headless service required by the postgres statefulset for stable per-pod dns
-# (postgres-0.postgres.aura.svc.cluster.local)
+# headless = no shared virtual ip; instead dns returns the real pod ip directly.
+# required by the postgres statefulset so each pod gets a stable dns name (like "postgres-0.postgres")
 apiVersion: v1
 kind: Service
 metadata:
   name: postgres
   namespace: aura
 spec:
-  # clusterIP: None makes it a headless service (no virtual ip, dns returns pod ip directly)
+  # None = no virtual ip in front of the pod (= headless)
   clusterIP: None
   selector:
     app: postgres
@@ -18,7 +17,6 @@ spec:
   - port: 5432
     targetPort: 5432
 ---
-# headless service for the mongodb statefulset, same pattern as postgres
 apiVersion: v1
 kind: Service
 metadata:
@@ -32,8 +30,9 @@ spec:
   - port: 27017
     targetPort: 27017
 ---
-# regular ClusterIP service for the redis cache deployment
-# api-gateway resolves "redis" through cluster dns
+# redis service: regular ClusterIP - kubernetes gives it a virtual ip + dns name.
+# api-gateway connects through the dns name "redis:6379"
+# and kubernetes forwards the traffic to the redis pod behind the scenes.
 apiVersion: v1
 kind: Service
 metadata:

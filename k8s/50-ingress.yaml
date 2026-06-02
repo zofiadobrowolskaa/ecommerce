@@ -1,14 +1,9 @@
 # single ingress that routes external traffic to the api-gateway and frontend services.
-# postgres, mongodb, redis, pg-service and mongo-service are intentionally NOT here.
-# that absence is what proves the database/cache/internal-tier isolation requirement.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: aura-ingress
   namespace: aura
-  # no rewrite-target annotation on purpose: the backend services (api-gateway, frontend)
-  # expect the original url path. for example api-gateway routes on /api/products,
-  # /health, /ready, /metrics — rewriting everything to "/" would 404 those routes.
 spec:
   # binds this resource to the nginx ingress controller installed in the kind cluster
   ingressClassName: nginx

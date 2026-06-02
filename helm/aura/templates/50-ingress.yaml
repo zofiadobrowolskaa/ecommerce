@@ -1,18 +1,18 @@
-# ingress; host and class come from values so dev (aura.local) and prod (real domain) differ
+# single ingress that routes external traffic to the api-gateway and frontend services.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: aura-ingress
   namespace: {{ .Values.namespace }}
-  # no rewrite-target annotation on purpose: the backend services (api-gateway, frontend)
-  # expect the original url path. for example api-gateway routes on /api/products,
-  # /health, /ready, /metrics — rewriting everything to "/" would 404 those routes.
 spec:
+  # binds this resource to the nginx ingress controller installed in the kind cluster
   ingressClassName: {{ .Values.ingress.className }}
   rules:
+  # virtual host; map this name to 127.0.0.1 in /etc/hosts for local kind testing
   - host: {{ .Values.ingress.host }}
     http:
       paths:
+      # public api surface goes to the gateway
       - path: /api
         pathType: Prefix
         backend:
@@ -20,6 +20,7 @@ spec:
             name: api-gateway
             port:
               number: 3000
+      # interactive openapi/swagger documentation
       - path: /api-docs
         pathType: Prefix
         backend:
@@ -27,6 +28,7 @@ spec:
             name: api-gateway
             port:
               number: 3000
+      # liveness endpoint exposed for smoke tests after deploy
       - path: /health
         pathType: Prefix
         backend:
@@ -34,6 +36,7 @@ spec:
             name: api-gateway
             port:
               number: 3000
+      # readiness endpoint exposed for smoke tests after deploy
       - path: /ready
         pathType: Prefix
         backend:
@@ -41,6 +44,7 @@ spec:
             name: api-gateway
             port:
               number: 3000
+      # prometheus scrape endpoint exposed so external observability stacks can pull metrics
       - path: /metrics
         pathType: Prefix
         backend:
@@ -48,6 +52,7 @@ spec:
             name: api-gateway
             port:
               number: 3000
+      # everything else falls through to the spa, which uses client-side routing
       - path: /
         pathType: Prefix
         backend:
