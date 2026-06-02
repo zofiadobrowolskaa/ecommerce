@@ -12,6 +12,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# opt the node20-based docker/* actions into the node24 runtime ahead of the
+# 2026-06-16 forced cutover, which clears the deprecation warnings in the logs
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -53,7 +58,7 @@ jobs:
       # build the image from the matrix service context and push two tags:
       # - :latest for the helm chart default
       # - :<sha> as an immutable reference for traceability
-      - uses: docker/build-push-action@v5
+      - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.service.ctx }}
           push: true
