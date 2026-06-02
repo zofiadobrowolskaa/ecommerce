@@ -22,8 +22,9 @@ spec:
       labels:
         app: frontend
     spec:
-      # pod-level security context: drop root for the nginx worker.
-      # uid 101 is the nginx user baked into the nginxinc/nginx-unprivileged image.
+      # pod-level security context: drop root for every container in this pod.
+      # uid 101 matches the nginx user baked into the nginxinc/nginx-unprivileged image.
+      # fsGroup 101 makes mounted volumes writable by that user.
       securityContext:
         runAsNonRoot: true
         runAsUser: 101
@@ -42,17 +43,18 @@ spec:
             port: 8080
           initialDelaySeconds: 3
           periodSeconds: 5
+        # liveness: when /health stops responding, kubelet restarts the container.
         livenessProbe:
           httpGet:
             path: /health
             port: 8080
           initialDelaySeconds: 10
           periodSeconds: 10
-        # requests = guaranteed minimum reservation; limits = hard cap (cpu throttle / oom-kill).
+        # requests: guaranteed minimum the scheduler reserves on the node to place the pod.
+        # limits: hard ceiling the container may use; cpu above it is throttled, memory above it is OOM-killed.
         resources:
           {{- toYaml .Values.frontend.resources | nindent 10 }}
-        # container-level hardening: no setuid escape, no linux capabilities.
-        # readOnlyRootFilesystem stays false because nginx writes pid/cache files to /tmp.
+        # container-level hardening: forbid privilege escalation and drop all linux capabilities
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: false

@@ -27,7 +27,8 @@ spec:
         prometheus.io/path: "/metrics"
     spec:
       # pod-level security context: drop root for every container in this pod.
-      # uid 100 matches the "app" user we create in the mongo-service Dockerfile.
+      # uid 100 matches the "app" user we create in the catalog-analytics Dockerfile.
+      # fsGroup 101 makes mounted volumes writable by that user.
       securityContext:
         runAsNonRoot: true
         runAsUser: 100
@@ -43,8 +44,7 @@ spec:
           value: "3002"
         - name: MONGO_URI
           valueFrom: { secretKeyRef: { name: aura-secret, key: MONGO_URI } }
-        # readiness: when /ready returns non-200, kubernetes pulls the pod out of the
-        # service load balancer (but does NOT restart it). /ready pings the mongo admin db.
+        # readiness: when /ready stops responding, kubelet removes the pod from the service endpoints (no restart).
         readinessProbe:
           httpGet:
             path: /ready
@@ -58,10 +58,11 @@ spec:
             port: 3002
           initialDelaySeconds: 20
           periodSeconds: 10
-        # requests = guaranteed minimum reservation; limits = hard cap (cpu throttle / oom-kill).
+        # requests: guaranteed minimum the scheduler reserves on the node to place the pod.
+        # limits: hard ceiling the container may use; cpu above it is throttled, memory above it is OOM-killed.
         resources:
           {{- toYaml .Values.mongoService.resources | nindent 10 }}
-        # container-level hardening: no setuid escape, no linux capabilities
+        # container-level hardening: forbid privilege escalation and drop all linux capabilities
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: false

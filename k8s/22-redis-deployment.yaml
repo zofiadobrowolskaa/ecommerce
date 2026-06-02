@@ -1,5 +1,4 @@
-# redis runs as a regular deployment (not statefulset) because it is used as a cache,
-# not a system of record. losing cached data on pod restart is acceptable.
+# redis cache deployment; single replica is fine because cache loss is acceptable
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -15,10 +14,11 @@ spec:
       labels:
         app: redis
     spec:
-      # drop root for the redis process
+      # pod-level security context: drop root for every container in this pod.
+      # uid 999 matches the redis user baked into the official redis:7-alpine image.
+      # fsGroup 999 makes mounted volumes writable by that user.
       securityContext:
         runAsNonRoot: true
-        # redis:7-alpine ships with a "redis" user at uid 999
         runAsUser: 999
         fsGroup: 999
       containers:
@@ -26,19 +26,20 @@ spec:
         image: redis:7-alpine
         ports:
         - containerPort: 6379
-        # readiness probe: redis-cli ping must answer PONG before the pod gets traffic
+        # readiness: redis-cli ping must answer PONG before the pod gets traffic
         readinessProbe:
           exec:
             command: ["redis-cli", "ping"]
           initialDelaySeconds: 3
           periodSeconds: 5
-        # liveness probe: same check on a longer cadence, kubelet restarts on failure
+        # liveness: when redis-cli ping stops answering, kubelet restarts the container.
         livenessProbe:
           exec:
             command: ["redis-cli", "ping"]
           initialDelaySeconds: 15
           periodSeconds: 10
-        # tight resources, redis is small and stateless here
+        # requests: guaranteed minimum the scheduler reserves on the node to place the pod.
+        # limits: hard ceiling the container may use; cpu above it is throttled, memory above it is OOM-killed.
         resources:
           requests:
             cpu: "50m"

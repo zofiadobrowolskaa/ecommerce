@@ -1,14 +1,13 @@
-# mongodb as a statefulset so the document store keeps a stable identity (mongodb-0)
-# and a persistent volume that survives pod restarts
+# mongodb runs as a statefulset so the pod keeps the same identity (mongodb-0) and the same persistent volume across restarts.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: mongodb
   namespace: aura
 spec:
-  # binds the statefulset to the headless service for stable dns (mongodb-0.mongodb)
+  # binds this statefulset to the headless service of the same name so each pod
+  # gets a stable dns address (mongodb-0.mongodb.aura.svc.cluster.local)
   serviceName: mongodb
-  # single replica is intentional, this project does not run a replica set
   replicas: 1
   selector:
     matchLabels:
@@ -18,12 +17,12 @@ spec:
       labels:
         app: mongodb
     spec:
-      # pod-level security context: drop root and grant pvc write access
+      # pod-level security context: drop root for every container in this pod.
+      # uid 999 matches the mongodb user baked into the official mongo:6 image.
+      # fsGroup 999 makes the mounted pvc writable by that user.
       securityContext:
         runAsNonRoot: true
-        # uid 999 is the mongodb user baked into the official mongo:6 image
         runAsUser: 999
-        # fsGroup makes the mounted pvc writable by the mongod process
         fsGroup: 999
       containers:
       - name: mongodb
@@ -31,22 +30,18 @@ spec:
         ports:
         - containerPort: 27017
         env:
-        # admin username from configmap (non-sensitive)
         - name: MONGO_INITDB_ROOT_USERNAME
           valueFrom:
             configMapKeyRef:
               name: aura-config
               key: MONGO_INITDB_ROOT_USERNAME
-        # admin password from secret (sensitive)
         - name: MONGO_INITDB_ROOT_PASSWORD
           valueFrom:
             secretKeyRef:
               name: aura-secret
               key: MONGO_PASSWORD
-        # tcpSocket probes used because the mongosh exec probe regularly hits
-        # the 5s timeout on resource-constrained nodes (mongosh has a heavy
-        # node.js startup). mongo opens the listening port only once it is ready
-        # to accept commands, so an open tcp socket is a reliable readiness signal.
+        # tcpSocket instead of mongosh exec: mongosh has a slow node.js startup
+        # that often hits the probe timeout. mongo opens the port only when ready.
         readinessProbe:
           tcpSocket:
             port: 27017
@@ -61,7 +56,8 @@ spec:
           periodSeconds: 15
           timeoutSeconds: 3
           failureThreshold: 3
-        # explicit cpu/memory requests and limits
+        # requests: guaranteed minimum the scheduler reserves on the node to place the pod.
+        # limits: hard ceiling the container may use; cpu above it is throttled, memory above it is OOM-killed.
         resources:
           requests:
             cpu: "100m"
@@ -78,7 +74,9 @@ spec:
   - metadata:
       name: data
     spec:
+    # only one node mounts the volume at a time
       accessModes: ["ReadWriteOnce"]
       resources:
         requests:
+          # storage: actual disk size provisioned for this replica's pvc
           storage: 1Gi
