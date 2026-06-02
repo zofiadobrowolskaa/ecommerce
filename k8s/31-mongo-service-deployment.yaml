@@ -5,8 +5,10 @@ metadata:
   name: mongo-service
   namespace: aura
 spec:
-  # 2 replicas to match the api-gateway and pg-service tiers
   replicas: 2
+  # rolling update: replace pods one by one to avoid downtime during an upgrade.
+  # maxSurge=1: kubernetes can run 1 extra pod above the desired count while rolling.
+  # maxUnavailable=0: never drop below the desired count, so traffic always has a healthy pod.
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -25,9 +27,11 @@ spec:
         prometheus.io/port: "3002"
         prometheus.io/path: "/metrics"
     spec:
+      # pod-level security context: drop root for every container in this pod.
+      # uid 100 matches the "app" user we create in the catalog-analytics Dockerfile.
+      # fsGroup 101 makes mounted volumes writable by that user.
       securityContext:
         runAsNonRoot: true
-        # uid 100 matches the "app" user from the catalog-analytics-service Dockerfile
         runAsUser: 100
         fsGroup: 101
       containers:
@@ -44,20 +48,22 @@ spec:
             secretKeyRef:
               name: aura-secret
               key: MONGO_URI
-        # readiness probe: /ready hits mongo admin.ping before traffic flows
+        # readiness: when /ready stops responding, kubelet removes the pod from the service endpoints (no restart).
         readinessProbe:
           httpGet:
             path: /ready
             port: 3002
           initialDelaySeconds: 5
           periodSeconds: 5
-        # liveness probe: process alive check
+        # liveness: when /health stops responding, kubelet restarts the container.
         livenessProbe:
           httpGet:
             path: /health
             port: 3002
           initialDelaySeconds: 20
           periodSeconds: 10
+        # requests: guaranteed minimum the scheduler reserves on the node to place the pod.
+        # limits: hard ceiling the container may use; cpu above it is throttled, memory above it is OOM-killed.
         resources:
           requests:
             cpu: "100m"
@@ -65,7 +71,7 @@ spec:
           limits:
             cpu: "500m"
             memory: "512Mi"
-        # container-level hardening
+        # container-level hardening: forbid privilege escalation and drop all linux capabilities
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: false

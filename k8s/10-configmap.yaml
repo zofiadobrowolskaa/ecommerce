@@ -6,14 +6,11 @@ metadata:
   name: aura-config
   namespace: aura
 data:
-  # postgres connection details (non-sensitive portions)
   POSTGRES_DB: "ecommerce_db"
   POSTGRES_USER: "user"
 
-  # mongo admin username (the matching password lives in the Secret)
   MONGO_INITDB_ROOT_USERNAME: "admin"
 
-  # ports each service listens on inside the cluster
   API_GATEWAY_PORT: "3000"
   INVENTORY_SERVICE_PORT: "3001"
   CATALOG_SERVICE_PORT: "3002"

@@ -5,7 +5,6 @@ metadata:
   name: api-gateway
   namespace: {{ .Values.namespace }}
 spec:
-  # gateway replicas come from values.gateway.replicas (2 dev, 3 prod)
   replicas: {{ .Values.gateway.replicas }}
   # rolling update: replace pods one by one to avoid downtime during an upgrade.
   # maxSurge=1: kubernetes can run 1 extra pod above the desired count while rolling.
@@ -29,6 +28,7 @@ spec:
     spec:
       # pod-level security context: drop root for every container in this pod.
       # uid 100 matches the "app" user we create in the api-gateway Dockerfile.
+      # fsGroup 101 makes mounted volumes writable by that user.
       securityContext:
         runAsNonRoot: true
         runAsUser: 100
@@ -50,8 +50,7 @@ spec:
           valueFrom: { configMapKeyRef: { name: aura-config, key: REDIS_HOST } }
         - name: REDIS_PORT
           valueFrom: { configMapKeyRef: { name: aura-config, key: REDIS_PORT } }
-        # readiness: when /ready returns non-200, kubernetes pulls the pod out of the
-        # service load balancer (but does NOT restart it). /ready pings downstream services.
+        # readiness: when /ready stops responding, kubelet removes the pod from the service endpoints (no restart).
         readinessProbe:
           httpGet:
             path: /ready
@@ -59,18 +58,17 @@ spec:
           initialDelaySeconds: 5
           periodSeconds: 5
         # liveness: when /health stops responding, kubelet restarts the container.
-        # /health is a cheap "process is alive" check.
         livenessProbe:
           httpGet:
             path: /health
             port: 3000
           initialDelaySeconds: 15
           periodSeconds: 10
-        # requests = minimum guaranteed cpu/memory the scheduler reserves on the node.
-        # limits  = hard cap; container is throttled (cpu) or oom-killed (memory) if exceeded.
+        # requests: guaranteed minimum the scheduler reserves on the node to place the pod.
+        # limits: hard ceiling the container may use; cpu above it is throttled, memory above it is OOM-killed.
         resources:
           {{- toYaml .Values.gateway.resources | nindent 10 }}
-        # container-level hardening: no setuid escape, no linux capabilities
+        # container-level hardening: forbid privilege escalation and drop all linux capabilities
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: false

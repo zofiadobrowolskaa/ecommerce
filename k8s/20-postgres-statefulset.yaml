@@ -1,5 +1,4 @@
-# postgres as a statefulset so the database pod keeps a stable identity (postgres-0)
-# and a persistent volume that survives pod restarts
+# postgres runs as a statefulset so the pod keeps the same identity (postgres-0) and the same pvc across restarts.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -8,7 +7,6 @@ metadata:
 spec:
   # binds the statefulset to the headless service of the same name for stable dns
   serviceName: postgres
-  # single replica is intentional: no built-in replication, we only need durability
   replicas: 1
   selector:
     matchLabels:
@@ -18,12 +16,12 @@ spec:
       labels:
         app: postgres
     spec:
-      # pod-level security context: drop root for the entire pod (reused by the db tier)
+      # pod-level security context: drop root for every container in this pod.
+      # uid 999 matches the postgres user baked into the official postgres:15-alpine image.
+      # fsGroup 999 makes the mounted pvc writable by that user.
       securityContext:
         runAsNonRoot: true
-        # uid 999 is the postgres user baked into the official postgres:15-alpine image
         runAsUser: 999
-        # fsGroup makes the mounted pvc writable by the postgres process
         fsGroup: 999
       containers:
       - name: postgres
@@ -31,19 +29,16 @@ spec:
         ports:
         - containerPort: 5432
         env:
-        # database name from configmap (non-sensitive)
         - name: POSTGRES_DB
           valueFrom:
             configMapKeyRef:
               name: aura-config
               key: POSTGRES_DB
-        # database user from configmap (non-sensitive)
         - name: POSTGRES_USER
           valueFrom:
             configMapKeyRef:
               name: aura-config
               key: POSTGRES_USER
-        # database password from secret (sensitive)
         - name: POSTGRES_PASSWORD
           valueFrom:
             secretKeyRef:
@@ -52,19 +47,20 @@ spec:
         # pgdata must live in a subdirectory of the mount so the initdb lock file works
         - name: PGDATA
           value: /var/lib/postgresql/data/pgdata
-        # readiness probe: pod stops receiving traffic when pg_isready fails (W6)
+        # readiness probe: pod stops receiving traffic when pg_isready fails
         readinessProbe:
           exec:
             command: ["pg_isready", "-U", "user", "-d", "ecommerce_db"]
           initialDelaySeconds: 5
           periodSeconds: 5
-        # liveness probe: kubelet restarts the container if postgres becomes unresponsive (W6)
+        # liveness probe: kubelet restarts the container if postgres becomes unresponsive
         livenessProbe:
           exec:
             command: ["pg_isready", "-U", "user", "-d", "ecommerce_db"]
           initialDelaySeconds: 30
           periodSeconds: 10
-        # explicit cpu/memory requests and limits required by [W6]
+        # requests: guaranteed minimum the scheduler reserves on the node to place the pod.
+        # limits: hard ceiling the container may use; cpu above it is throttled, memory above it is OOM-killed.
         resources:
           requests:
             cpu: "100m"
@@ -72,17 +68,18 @@ spec:
           limits:
             cpu: "500m"
             memory: "512Mi"
-        # mount the persistent volume that survives pod restarts (W14)
+        # mount the persistent volume that survives pod restarts
         volumeMounts:
         - name: data
           mountPath: /var/lib/postgresql/data
-  # volumeClaimTemplates dynamically provisions one pvc per pod replica
-  # this is what makes postgres data persist across pod restarts (W3 + W14)
+  # one pvc per pod replica, providing the storage that survives restarts
   volumeClaimTemplates:
   - metadata:
       name: data
     spec:
+      # only one node mounts the volume at a time
       accessModes: ["ReadWriteOnce"]
       resources:
         requests:
+          # storage: actual disk size provisioned for this replica's pvc
           storage: 1Gi

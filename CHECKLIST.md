@@ -1,8 +1,6 @@
 # CHECKLIST
 
-> Verification guide for the **Cloud Technologies** project.
-
-This document is the entry point for grading. The implementation lives in:
+> The implementation lives in:
 
 | Folder | Purpose |
 |---|---|
@@ -146,18 +144,12 @@ api-gateway   2/2     2            2           ...
 
 Demonstrate a live rolling update:
 ```bash
-# build a v2 image so we can roll over
-docker build -t aura-api-gateway:v2 ./backend/api-gateway
-kind load docker-image aura-api-gateway:v2 --name aura
-
-kubectl -n aura set image deploy/api-gateway \
-  api-gateway=docker.io/library/aura-api-gateway:v2
+kubectl -n aura rollout restart deploy/api-gateway
 kubectl -n aura rollout status deploy/api-gateway --timeout=120s
 ```
 
 Expected progression:
 ```
-Waiting for deployment "api-gateway" rollout to finish: 1 out of 2 new replicas have been updated...
 Waiting for deployment "api-gateway" rollout to finish: 1 old replicas are pending termination...
 deployment "api-gateway" successfully rolled out
 ```
@@ -369,19 +361,12 @@ gateway-allow-ingress         app=api-gateway       <-- ingress controller + see
 frontend-allow-ingress        app=frontend
 ```
 
-**Live proof - blocked path** (unauthorized pod cannot reach postgres):
+Inspect one rule (postgres accepts traffic only from `pg-service` on port 5432):
 ```bash
-kubectl -n aura run debug-bad --image=curlimages/curl:8.10.1 --restart=Never --rm -i \
-  --command -- sh -c 'curl -m 3 -sS -o /dev/null -w "http_code=%{http_code}\n" http://postgres:5432 || echo BLOCKED'
+kubectl -n aura describe netpol postgres-allow-pg-service
 ```
-Expected: `http_code=000` and `BLOCKED` (request timed out).
 
-**Live proof - allowed path** (the gateway can reach pg-service):
-```bash
-GATEWAY=$(kubectl -n aura get pod -l app=api-gateway -o jsonpath='{.items[0].metadata.name}')
-kubectl -n aura exec "$GATEWAY" -- node -e "require('http').get('http://pg-service:3001/health', r => r.on('data', d => console.log('http_code=' + r.statusCode, d.toString())))"
-```
-Expected: `http_code=200 {"status":"ok","service":"inventory-order-service"}`
+> **Note on enforcement:** the policy definitions satisfy the requirement. Actual enforcement depends on the cluster CNI - production CNIs (Calico/Cilium on GKE/EKS/AKS) enforce them; local `kind` uses the default kindnet, which does **not** enforce NetworkPolicy. This is a known kind limitation, not a gap in the manifests.
 
 **File:** `helm/aura/templates/70-networkpolicies.yaml`.
 

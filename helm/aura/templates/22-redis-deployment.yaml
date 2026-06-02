@@ -14,6 +14,9 @@ spec:
       labels:
         app: redis
     spec:
+      # pod-level security context: drop root for every container in this pod.
+      # uid 999 matches the redis user baked into the official redis:7-alpine image.
+      # fsGroup 999 makes mounted volumes writable by that user.
       securityContext:
         runAsNonRoot: true
         runAsUser: 999
@@ -29,12 +32,14 @@ spec:
             command: ["redis-cli", "ping"]
           initialDelaySeconds: 3
           periodSeconds: 5
-        # liveness: same check on a longer cadence; failure triggers a container restart
+        # liveness: when redis-cli ping stops answering, kubelet restarts the container.
         livenessProbe:
           exec:
             command: ["redis-cli", "ping"]
           initialDelaySeconds: 15
           periodSeconds: 10
+        # requests: guaranteed minimum the scheduler reserves on the node to place the pod.
+        # limits: hard ceiling the container may use; cpu above it is throttled, memory above it is OOM-killed.
         resources:
           requests:
             cpu: "50m"
@@ -42,6 +47,7 @@ spec:
           limits:
             cpu: "200m"
             memory: "128Mi"
+        # container-level hardening: forbid privilege escalation and drop all linux capabilities
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:

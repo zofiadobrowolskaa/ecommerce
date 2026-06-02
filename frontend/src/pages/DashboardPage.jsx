@@ -69,8 +69,8 @@ const DashboardPage = () => {
     const productMap = products.reduce((map, p) => ({ ...map, [p.id]: p }), {});
     
     const categoryDict = {
-        1: "Rings",
-        2: "Earrings",
+        1: "Earrings",
+        2: "Rings",
         3: "Necklaces",
         4: "Bracelets"
     };

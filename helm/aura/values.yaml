@@ -1,5 +1,5 @@
 # default values used when no -f override is supplied
-# these defaults are sized for local dev (kind/minikube)
+# these defaults are sized for local dev 
 
 # kubernetes namespace every resource is created in
 namespace: aura
@@ -21,21 +21,18 @@ ingress:
   host: aura.local
   className: nginx
 
-# api gateway tier (public-facing backend)
 gateway:
   replicas: 2
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits:   { cpu: 300m, memory: 256Mi }
 
-# pg-service tier (postgres-backed inventory + checkout)
 pgService:
   replicas: 2
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits:   { cpu: 300m, memory: 256Mi }
 
-# mongo-service tier (mongo-backed catalog + analytics)
 mongoService:
   replicas: 2
   resources:
@@ -49,10 +46,8 @@ frontend:
     requests: { cpu: 20m, memory: 32Mi }
     limits:   { cpu: 200m, memory: 128Mi }
 
-# postgres statefulset storage
 postgres:
   storage: 1Gi
 
-# mongodb statefulset storage
 mongodb:
   storage: 1Gi

@@ -7,7 +7,7 @@ import * as productsApi from '../api/products';
 
 export const AppContext = createContext();
 
-const CATEGORY_NAME_TO_ID = { Rings: 1, Earrings: 2, Necklaces: 3, Bracelets: 4 };
+const CATEGORY_NAME_TO_ID = { Earrings: 1, Rings: 2, Necklaces: 3, Bracelets: 4 };
 
 // converts frontend form values into the payload shape expected by the api gateway
 const toApiPayload = (formValues) => ({

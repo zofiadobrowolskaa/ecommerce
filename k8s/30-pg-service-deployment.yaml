@@ -1,15 +1,14 @@
 # pg-service runs as a stateless deployment behind a ClusterIP service.
-# the database state lives in the postgres statefulset, not here.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: pg-service
   namespace: aura
 spec:
-  # 2 replicas satisfies the "minimum 2 replicas for the backend" requirement
   replicas: 2
-  # rolling update is the kubernetes default but we declare it explicitly
-  # maxSurge=1 + maxUnavailable=0 means we never go below the desired replica count
+  # rolling update: replace pods one by one to avoid downtime during an upgrade.
+  # maxSurge=1: kubernetes can run 1 extra pod above the desired count while rolling.
+  # maxUnavailable=0: never drop below the desired count, so traffic always has a healthy pod.
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -28,19 +27,18 @@ spec:
         prometheus.io/port: "3001"
         prometheus.io/path: "/metrics"
     spec:
-      # pod-level security context: every container in this pod runs as a non-root user
+      # pod-level security context: drop root for every container in this pod.
+      # uid 100 matches the "app" user we create in the pg-service Dockerfile.
+      # fsGroup 101 makes mounted volumes writable by that user.
       securityContext:
         runAsNonRoot: true
-        # uid 100 matches the "app" user we created in the pg-service Dockerfile
         runAsUser: 100
         fsGroup: 101
       # init container runs database migrations before the http server starts
-      # this satisfies the "initContainer or job" requirement
       initContainers:
       - name: migrate
-        # reuses the same image as the main container; only the command differs
+        # reuses the same image as the main container
         image: ghcr.io/zofiadobrowolskaa/aura-pg-service:latest
-        # npm run migrate executes prisma migrate deploy + knex migrate:latest + knex seed:run
         command: ["npm", "run", "migrate"]
         env:
         # full connection string lives in the secret because it contains the password
@@ -64,21 +62,22 @@ spec:
             secretKeyRef:
               name: aura-secret
               key: DATABASE_URL
-        # readiness probe: pod gets traffic only when /ready returns 200 (db reachable)
+        # readiness: when /ready stops responding, kubelet removes the pod from the service endpoints (no restart).
         readinessProbe:
           httpGet:
             path: /ready
             port: 3001
           initialDelaySeconds: 5
           periodSeconds: 5
-        # liveness probe: kubelet restarts the container if /health stops responding
+        # liveness: when /health stops responding, kubelet restarts the container.
         livenessProbe:
           httpGet:
             path: /health
             port: 3001
           initialDelaySeconds: 20
           periodSeconds: 10
-        # explicit cpu/memory requests and limits
+        # requests: guaranteed minimum the scheduler reserves on the node to place the pod.
+        # limits: hard ceiling the container may use; cpu above it is throttled, memory above it is OOM-killed.
         resources:
           requests:
             cpu: "100m"
@@ -88,9 +87,9 @@ spec:
             memory: "512Mi"
         # container-level hardening
         securityContext:
+          # a child process cannot have higher privileges than its parent
           allowPrivilegeEscalation: false
-          # prisma writes engine binaries to node_modules at runtime, so we cannot
-          # use a fully read-only root filesystem here
+          # container-level hardening: forbid privilege escalation and drop all linux capabilities
           readOnlyRootFilesystem: false
           capabilities:
             drop: ["ALL"]

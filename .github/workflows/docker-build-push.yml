@@ -1,11 +1,10 @@
 # builds container images for all 4 services and pushes them to ghcr.io.
-# this workflow is the "build image + publish to registry".
 # trigger chain: e2e-tests succeeds on main -> this workflow runs -> images get :latest and :<sha> tags.
 name: Build and Push Images
 
 # triggers:
 # - workflow_run: chained after the e2e tests workflow, only runs when tests pass on main
-# - workflow_dispatch: manual button in the github ui, useful for re-publishing without code changes
+# - workflow_dispatch: manual button in the github ui
 on:
   workflow_run:
     workflows: ["E2E Critical Path Tests"]
@@ -37,7 +36,6 @@ jobs:
 
     steps:
       # checkout the repo at the commit that triggered the upstream workflow_run
-      # v5 runs on node 24 (v4 is being deprecated by github actions)
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -62,6 +60,5 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/aura-${{ matrix.service.name }}:latest
             ghcr.io/${{ github.repository_owner }}/aura-${{ matrix.service.name }}:${{ github.sha }}
-          # in-flight build cache stored in the actions cache to speed up subsequent runs
           cache-from: type=gha
           cache-to: type=gha,mode=max

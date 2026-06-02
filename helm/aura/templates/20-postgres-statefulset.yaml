@@ -1,16 +1,13 @@
-# postgres runs as a statefulset (not a deployment) so the pod keeps the same
-# identity (postgres-0) and the same persistent volume across restarts.
-# storage size is parameterized so dev and prod can request different capacity.
+# postgres runs as a statefulset so the pod keeps the same identity (postgres-0) and the same pvc across restarts.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: postgres
   namespace: {{ .Values.namespace }}
 spec:
-  # binds this statefulset to the headless service of the same name so each pod
-  # gets a stable dns address (postgres-0.postgres.aura.svc.cluster.local)
+  # binds the statefulset to the headless service of the same name for stable dns
+  # (postgres-0.postgres.aura.svc.cluster.local)
   serviceName: postgres
-  # 1 replica is intentional: single-writer database, no built-in replication
   replicas: 1
   selector:
     matchLabels:
@@ -20,6 +17,9 @@ spec:
       labels:
         app: postgres
     spec:
+      # pod-level security context: drop root for every container in this pod.
+      # uid 999 matches the postgres user baked into the official postgres:15-alpine image.
+      # fsGroup 999 makes the mounted pvc writable by that user.
       securityContext:
         runAsNonRoot: true
         runAsUser: 999
@@ -37,22 +37,20 @@ spec:
         - name: POSTGRES_PASSWORD
           valueFrom: { secretKeyRef: { name: aura-secret, key: POSTGRES_PASSWORD } }
         # pgdata must live in a subdirectory of the mount, otherwise initdb fails
-        # because the root of the pvc has a lost+found dir that postgres treats as non-empty
         - name: PGDATA
           value: /var/lib/postgresql/data/pgdata
-        # readiness: pg_isready confirms postgres accepts connections.
-        # if it fails, kubernetes stops sending queries here (does not restart).
         readinessProbe:
           exec:
             command: ["pg_isready", "-U", "user", "-d", "ecommerce_db"]
           initialDelaySeconds: 5
           periodSeconds: 5
-        # liveness: same check on a longer cadence; failure triggers a container restart.
         livenessProbe:
           exec:
             command: ["pg_isready", "-U", "user", "-d", "ecommerce_db"]
           initialDelaySeconds: 30
           periodSeconds: 10
+        # requests: guaranteed minimum the scheduler reserves on the node to place the pod.
+        # limits: hard ceiling the container may use; cpu above it is throttled, memory above it is OOM-killed.
         resources:
           requests:
             cpu: "100m"
@@ -65,16 +63,14 @@ spec:
         volumeMounts:
         - name: data
           mountPath: /var/lib/postgresql/data
-  # volumeClaimTemplates is the heart of statefulset persistence:
-  # kubernetes creates ONE persistentvolumeclaim per replica (data-postgres-0)
-  # and re-attaches the SAME pvc to the pod after a restart, so data survives.
+  # one pvc per pod replica, providing the storage that survives restarts
   volumeClaimTemplates:
   - metadata:
       name: data
     spec:
-      # ReadWriteOnce: only one node mounts the volume at a time (postgres is single-writer)
+      # only one node mounts the volume at a time
       accessModes: ["ReadWriteOnce"]
       resources:
         requests:
-          # storage size is environment-specific (1Gi dev, 5Gi prod) and comes from values
+          # storage: actual disk size provisioned for this replica's pvc
           storage: {{ .Values.postgres.storage }}

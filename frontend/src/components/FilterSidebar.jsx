@@ -6,7 +6,7 @@ import React, { useMemo, useCallback } from 'react';
   updates filters state instead of filtering data directly
   simplified to work with relational DB structure
 */
-const CATEGORIES = ["Rings", "Earrings", "Necklaces", "Bracelets"];
+const CATEGORIES = ["Earrings", "Rings", "Necklaces", "Bracelets"];
 
 const FilterSidebar = ({ filters, setFilters, products = [] }) => {
   // generic handler for text/number inputs

@@ -1,5 +1,4 @@
 # deploys the chart end-to-end against a fresh kind cluster and verifies the rollout.
-# this workflow is the "deploy via helm + verify rollout".
 # end-to-end: kind create -> build images -> kind load -> helm upgrade --install -> kubectl rollout status.
 name: K8s Deploy (kind)
 
@@ -18,7 +17,6 @@ jobs:
 
     steps:
       # checkout the repo at the commit that triggered the run
-      # v5 runs on node 24 (v4 is being deprecated by github actions)
       - uses: actions/checkout@v5
 
       # spin up a single-node kind cluster named "aura"
@@ -39,7 +37,6 @@ jobs:
             --timeout=180s
 
       # build each service image locally and load it into the kind node
-      # tag is ":ci" so it does not collide with the :latest ghcr images
       - name: Build images
         run: |
           docker build -t aura-api-gateway:ci   ./backend/api-gateway
@@ -57,7 +54,6 @@ jobs:
 
       # install the chart using the dev values overlay
       # override image registry+tag so the loaded local images are used
-      # --wait blocks until every resource is ready (or timeout)
       - name: Deploy via Helm
         run: |
           helm upgrade --install aura ./helm/aura \
@@ -67,7 +63,7 @@ jobs:
             --create-namespace --namespace aura \
             --wait --timeout 6m
 
-      # explicit rollout status check satisfies [W8] "workflow checks rollout after deploy"
+      # explicit rollout status check satisfies
       # one call per deployment so a failure points at the exact tier
       - name: Verify rollout
         run: |
@@ -83,7 +79,6 @@ jobs:
           kubectl -n aura wait --for=condition=complete job/seeder --timeout=180s
 
       # smoke tests: hit the public endpoints via a port-forward against the service
-      # /health and /ready prove [W6][W13]; /api/products proves the full pg+mongo aggregation
       - name: Smoke tests
         run: |
           kubectl -n aura port-forward svc/api-gateway 3000:3000 &
