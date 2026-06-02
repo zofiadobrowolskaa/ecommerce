@@ -1,5 +1,4 @@
 # end-to-end critical path tests covering the database/saga layer.
-# this workflow is the "tests or basic validation".
 # success on main triggers the docker-build-push workflow via workflow_run chain.
 name: E2E Critical Path Tests
 
@@ -14,11 +13,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    # v5 runs on node 24 (v3/v4 are being deprecated by github actions)
+  
     - uses: actions/checkout@v5
 
-    # step 1: generate a complete .env file for CI
-    # providing necessary env vars for orchestration and security
+    # step 1: generate a complete .env file
     - name: Create .env file for CI
       run: |
         echo "POSTGRES_USER=user" >> .env
@@ -46,7 +44,6 @@ jobs:
       
     # step 3: wait for api gateway to be fully ready
     # using healthcheck endpoint to ensure stability before tests
-    # NOTE: check is executed from GitHub runner (host) via exposed port (docker port mapping)
     - name: Wait for API Gateway
       run: |
         echo "waiting for gateway..."
@@ -88,7 +85,7 @@ jobs:
         EOF
         docker exec -i spa-postgres-1 psql -U user -d ecommerce_db < prep.sql
 
-    # step 6: execute the supertest suite (sequential, shared state between steps)
+    # step 6: execute the supertest suite
     - name: Run Supertest E2E Suite
       run: docker exec -e API_URL=http://127.0.0.1:3000 spa-api-gateway-1 npm run test:e2e
 
