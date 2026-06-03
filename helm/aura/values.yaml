@@ -46,6 +46,13 @@ frontend:
     requests: { cpu: 20m, memory: 32Mi }
     limits:   { cpu: 200m, memory: 128Mi }
 
+# background worker tier (minimal heartbeat loop, no external image build)
+worker:
+  replicas: 1
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits:   { cpu: 100m, memory: 64Mi }
+
 postgres:
   storage: 1Gi
 

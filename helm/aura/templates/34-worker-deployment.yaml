@@ -1,0 +1,56 @@
+# background worker; runs as a Deployment alongside frontend and api-gateway.
+# a heartbeat loop that proves the worker is scheduled and healthy.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: {{ .Values.namespace }}
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  # rolling update: replace the pod without dropping below the desired count.
+  # maxSurge=1 brings up a new pod before tearing down the old one.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      # pod-level security context: drop root for every container in this pod.
+      # uid/gid 1000 is the unprivileged "node" user baked into node:20-alpine.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: worker
+        image: node:20-alpine
+        # log a heartbeat every 15s so the pod stays
+        # running and its activity is visible in `kubectl logs`.
+        command: ["node", "-e"]
+        args:
+          - |
+            let n = 0;
+            console.log('worker started');
+            setInterval(() => console.log('worker heartbeat', ++n, new Date().toISOString()), 15000);
+        # requests: guaranteed minimum the scheduler reserves on the node.
+        # limits: hard ceiling; cpu above it is throttled, memory above it is OOM-killed.
+        resources:
+          requests:
+            cpu: {{ .Values.worker.resources.requests.cpu }}
+            memory: {{ .Values.worker.resources.requests.memory }}
+          limits:
+            cpu: {{ .Values.worker.resources.limits.cpu }}
+            memory: {{ .Values.worker.resources.limits.memory }}
+        # container-level hardening: forbid privilege escalation and drop all linux capabilities
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
