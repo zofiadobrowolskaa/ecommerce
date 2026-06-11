@@ -102,6 +102,18 @@ services:
       # redis cache target inside the docker compose network
       - REDIS_HOST=redis
       - REDIS_PORT=6379
+      # oauth2 token validation config
+      # auth defaults to on; the e2e ci run overrides it to false via .env
+      - AUTH_ENABLED=${AUTH_ENABLED:-true}
+      # issuer must match the iss claim baked into tokens (pinned to localhost via KC_HOSTNAME)
+      - KEYCLOAK_ISSUER=http://localhost:8080/realms/aura
+      # jwks + introspection use the in-network keycloak hostname so the gateway can reach them
+      - KEYCLOAK_JWKS_URI=http://keycloak:8080/realms/aura/protocol/openid-connect/certs
+      - KEYCLOAK_INTROSPECT_URI=http://keycloak:8080/realms/aura/protocol/openid-connect/token/introspect
+      - AUTH_AUDIENCE=aura-api
+      # confidential client the resource server uses to call the introspection endpoint
+      - API_CLIENT_ID=aura-api
+      - API_CLIENT_SECRET=api-secret
     # healthcheck script checking gateway readiness
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
@@ -123,12 +135,18 @@ services:
   seeder:
     build: ./backend/api-gateway
     command: ["node", "seed-products.js"]
-    # target gateway url for seeding requests
+    # target gateway url for seeding requests + keycloak credentials for the machine login
     environment:
       - SEED_GATEWAY_URL=http://api-gateway:3000
-    # execute only after gateway is fully functional
+      # token endpoint reachable inside the docker network
+      - KEYCLOAK_TOKEN_URI=http://keycloak:8080/realms/aura/protocol/openid-connect/token
+      - SEED_CLIENT_ID=aura-seeder
+      - SEED_CLIENT_SECRET=seeder-secret
+    # execute only after the gateway is healthy and keycloak can issue the seeder token
     depends_on:
       api-gateway:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
     # prevent container from restarting after successful exit
     restart: "no"
@@ -165,6 +183,11 @@ services:
       KC_DB_PASSWORD: ${KC_DB_PASSWORD}
       # enable the /health endpoints served on the management port (9000)
       KC_HEALTH_ENABLED: "true"
+      # pin the public url so every token carries a stable issuer (http://localhost:8080/realms/aura)
+      # regardless of whether the caller reached keycloak from the browser or from inside the docker network
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT}
+      # keep backchannel (internal http://keycloak:8080) requests working under the pinned hostname
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     ports:
       - "${KEYCLOAK_PORT}:8080"
     # mount the realm definition so docker compose up needs zero manual keycloak setup

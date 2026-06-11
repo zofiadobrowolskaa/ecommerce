@@ -42,6 +42,10 @@ jobs:
         echo "KC_DB_PASSWORD=keycloak" >> .env
         echo "KC_DB_NAME=keycloak" >> .env
 
+        # the e2e suite tests the data/saga layer and has no keycloak tokens,
+        # so token validation is turned off for this run only
+        echo "AUTH_ENABLED=false" >> .env
+
     # step 2: start the entire microservices stack
     - name: Start Docker Compose Stack
       run: |

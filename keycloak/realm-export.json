@@ -12,7 +12,8 @@
       { "name": "admin", "description": "full administrative access, manages users and catalog" },
       { "name": "manager", "description": "catalog and review-moderation management, no user admin" },
       { "name": "user", "description": "standard authenticated customer" },
-      { "name": "analytics-reader", "description": "read-only analytics scope used by the machine-to-machine client" }
+      { "name": "analytics-reader", "description": "read-only analytics scope used by the machine-to-machine client" },
+      { "name": "catalog-writer", "description": "narrow write access used only by the bootstrap seeder service account" }
     ]
   },
 
@@ -89,6 +90,38 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "aura-api",
+      "name": "AURA Resource Server (introspection identity)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "api-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "aura-seeder",
+      "name": "AURA bootstrap seeder",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "seeder-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "aura-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "aura-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
 
@@ -128,6 +161,12 @@
       "enabled": true,
       "serviceAccountClientId": "aura-b2b",
       "realmRoles": ["analytics-reader"]
+    },
+    {
+      "username": "service-account-aura-seeder",
+      "enabled": true,
+      "serviceAccountClientId": "aura-seeder",
+      "realmRoles": ["catalog-writer"]
     }
   ]
 }

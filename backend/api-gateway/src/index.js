@@ -5,6 +5,8 @@ const promClient = require('prom-client');
 const Redis = require('ioredis');
 const swaggerDocument = require('./swaggerDocs');
 const { validate, productSchema, cartSyncSchema, cartAddSchema, checkoutSchema } = require('./validators');
+// oauth2 guards: requireAuth validates the bearer token, requireRole enforces rbac
+const { requireAuth, requireAuthIntrospection, requireRole, AUTH_ENABLED } = require('./auth');
 
 const app = express();
 
@@ -74,7 +76,8 @@ app.use((req, res, next) => {
 // allow CORS (Cross-Origin Resource Sharing) for frontend communication
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', 'http://localhost:5173');
-  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
+  // Authorization added so the browser preflight permits the bearer token on protected routes
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
   // PATCH added to support price update endpoint
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   if (req.method === 'OPTIONS') return res.sendStatus(200);
@@ -138,7 +141,8 @@ const handleError = (res, err, defaultError = 'gateway_error') => {
 
 // handles hybrid product creation saga with rollback
 // validates input payload using zod schema
-app.post('/api/products', validate(productSchema), async (req, res) => {
+// create product: admin/manager manage the catalog; catalog-writer is the bootstrap seeder
+app.post('/api/products', requireAuth, requireRole('admin', 'manager', 'catalog-writer'), validate(productSchema), async (req, res) => {
   const { name, sku, price, category_id, long_description, specs, variants, aboutMaterials, gallery } = req.body;
 
   // calculates total stock from variants with fallback
@@ -238,7 +242,7 @@ app.post('/api/products', validate(productSchema), async (req, res) => {
 });
 
 // update product across both databases using hybrid saga (no rollback needed - partial updates are acceptable)
-app.put('/api/products/:id', async (req, res) => {
+app.put('/api/products/:id', requireAuth, requireRole('admin', 'manager'), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) return sendError(res, 400, 'invalid_id', 'id must be numeric');
 
@@ -299,7 +303,7 @@ app.get('/api/categories', async (req, res) => {
 });
 
 // update product price without affecting past orders
-app.patch('/api/products/:id/price', async (req, res) => {
+app.patch('/api/products/:id/price', requireAuth, requireRole('admin', 'manager'), async (req, res) => {
   try {
     // forward patch request to inventory service
     const r = await axios.patch(`${INVENTORY_SERVICE}/products/${req.params.id}/price`, req.body);
@@ -385,8 +389,8 @@ app.get('/api/products', async (req, res) => {
 
 // SERVER-SIDE CART
 
-// fetch current cart state for a user
-app.get('/api/cart/:userId', async (req, res) => {
+// fetch current cart state for a user (any authenticated customer)
+app.get('/api/cart/:userId', requireAuth, requireRole('user'), async (req, res) => {
   try {
     // fetch cart from inventory service
     const r = await axios.get(`${INVENTORY_SERVICE}/cart/${req.params.userId}`);
@@ -410,7 +414,7 @@ app.get('/api/cart/:userId', async (req, res) => {
 
 // add a single item to cart with stock check
 // handles 409 conflict if stock is insufficient
-app.post('/api/cart/:userId/add', validate(cartAddSchema), async (req, res) => {
+app.post('/api/cart/:userId/add', requireAuth, requireRole('user'), validate(cartAddSchema), async (req, res) => {
   try {
     // forward add request to inventory service
     await axios.post(`${INVENTORY_SERVICE}/cart/${req.params.userId}/add`, req.body);
@@ -423,7 +427,7 @@ app.post('/api/cart/:userId/add', validate(cartAddSchema), async (req, res) => {
 
 // synchronize full cart state from frontend
 // validates payload using predefined schema
-app.post('/api/cart/:userId/sync', validate(cartSyncSchema), async (req, res) => {
+app.post('/api/cart/:userId/sync', requireAuth, requireRole('user'), validate(cartSyncSchema), async (req, res) => {
   try {
     const { items } = req.body;
 
@@ -438,8 +442,8 @@ app.post('/api/cart/:userId/sync', validate(cartSyncSchema), async (req, res) =>
 
 // CHECKOUT SAGA
 
-// handle checkout with oversell protection
-app.post('/api/checkout', validate(checkoutSchema), async (req, res) => {
+// handle checkout with oversell protection (any authenticated customer)
+app.post('/api/checkout', requireAuth, requireRole('user'), validate(checkoutSchema), async (req, res) => {
   const { userId, items } = req.body;
 
   // stores created order id for response
@@ -462,8 +466,8 @@ app.post('/api/checkout', validate(checkoutSchema), async (req, res) => {
   }
 });
 
-// handle hybrid review moderation saga
-app.post('/api/reviews/:reviewId/moderate', async (req, res) => {
+// handle hybrid review moderation saga (catalog managers and admins)
+app.post('/api/reviews/:reviewId/moderate', requireAuth, requireRole('admin', 'manager'), async (req, res) => {
   const { decision, moderatorId, reason, productId } = req.body || {};
   
   // validate decision type
@@ -534,7 +538,7 @@ app.post('/api/reviews/:reviewId/moderate', async (req, res) => {
 
 // fetch order history for a specific user
 // proxies inventory service which uses a compound index
-app.get('/api/users/:userId/orders', async (req, res) => {
+app.get('/api/users/:userId/orders', requireAuth, requireRole('user'), async (req, res) => {
   try {
     // fetch user orders from downstream inventory service
     const r = await axios.get(`${INVENTORY_SERVICE}/orders/user/${req.params.userId}`);
@@ -545,8 +549,8 @@ app.get('/api/users/:userId/orders', async (req, res) => {
   }
 });
 
-// cancel an order and restore its stock
-app.post('/api/orders/:orderId/cancel', async (req, res) => {
+// cancel an order and restore its stock (any authenticated customer)
+app.post('/api/orders/:orderId/cancel', requireAuth, requireRole('user'), async (req, res) => {
   // delegate cancellation to inventory service to handle stock logic
   try {
     await axios.post(`${INVENTORY_SERVICE}/orders/${req.params.orderId}/cancel`);
@@ -614,7 +618,8 @@ app.get('/api/products/:id', async (req, res) => {
 
 // delete a product from postgres (required) and mongodb (best-effort)
 // uses the same internal inventory route as the saga rollback compensation
-app.delete('/api/products/:id', async (req, res) => {
+// destructive catalog change is restricted to admins only
+app.delete('/api/products/:id', requireAuth, requireRole('admin'), async (req, res) => {
   try {
     await axios.delete(`${INVENTORY_SERVICE}/internal/products/${req.params.id}`);
 
@@ -628,6 +633,13 @@ app.delete('/api/products/:id', async (req, res) => {
   } catch (e) {
     handleError(res, e, 'product_delete_failed');
   }
+});
+
+// returns the identity behind the current token.
+// this endpoint validates the token via keycloak's introspection endpoint (validation method 2),
+// while every other protected route validates locally against the jwks (validation method 1).
+app.get('/api/me', requireAuthIntrospection, (req, res) => {
+  res.json({ sub: req.user.sub, username: req.user.username, roles: req.user.roles });
 });
 
 // global error handler preventing stack trace leaks
@@ -645,4 +657,5 @@ app.use((err, req, res, next) => {
 
 const PORT = 3000;
 
-app.listen(PORT, () => console.log(`api gateway listening on port ${PORT}`));
+// log the auth mode at boot so it is obvious whether token validation is enforced
+app.listen(PORT, () => console.log(`api gateway listening on port ${PORT} (oauth2 token validation ${AUTH_ENABLED ? 'ENABLED' : 'DISABLED'})`));
