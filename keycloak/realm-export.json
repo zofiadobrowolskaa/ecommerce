@@ -1,0 +1,133 @@
+{
+  "realm": "aura",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+
+  "roles": {
+    "realm": [
+      { "name": "admin", "description": "full administrative access, manages users and catalog" },
+      { "name": "manager", "description": "catalog and review-moderation management, no user admin" },
+      { "name": "user", "description": "standard authenticated customer" },
+      { "name": "analytics-reader", "description": "read-only analytics scope used by the machine-to-machine client" }
+    ]
+  },
+
+  "clients": [
+    {
+      "clientId": "aura-spa",
+      "name": "AURA SPA (React)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "aura-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "aura-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "aura-ssr",
+      "name": "AURA SSR (Express)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "ssr-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:4000/*"],
+      "webOrigins": ["http://localhost:4000"],
+      "protocolMappers": [
+        {
+          "name": "aura-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "aura-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "aura-b2b",
+      "name": "AURA B2B worker",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "b2b-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "aura-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "aura-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+
+  "users": [
+    {
+      "username": "admin@aura.com",
+      "email": "admin@aura.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Admin",
+      "lastName": "Aura",
+      "credentials": [{ "type": "password", "value": "admin123", "temporary": false }],
+      "realmRoles": ["admin", "user"]
+    },
+    {
+      "username": "manager@aura.com",
+      "email": "manager@aura.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Manager",
+      "lastName": "Aura",
+      "credentials": [{ "type": "password", "value": "manager123", "temporary": false }],
+      "realmRoles": ["manager", "user"]
+    },
+    {
+      "username": "user@aura.com",
+      "email": "user@aura.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "User",
+      "lastName": "Aura",
+      "credentials": [{ "type": "password", "value": "user123", "temporary": false }],
+      "realmRoles": ["user"]
+    },
+    {
+      "username": "service-account-aura-b2b",
+      "enabled": true,
+      "serviceAccountClientId": "aura-b2b",
+      "realmRoles": ["analytics-reader"]
+    }
+  ]
+}
