@@ -17,6 +17,7 @@ on container startup (`start-dev --import-realm`), so `docker compose up` needs 
 | `manager` | catalog + review moderation, no user administration |
 | `user` | standard authenticated customer |
 | `analytics-reader` | read-only analytics, granted only to the machine-to-machine client |
+| `catalog-writer` | narrow catalog write, granted only to the bootstrap seeder service account |
 
 ### Clients - each with the minimal privileges for its OAuth2 flow
 
@@ -25,6 +26,8 @@ on container startup (`start-dev --import-realm`), so `docker compose up` needs 
 | `aura-spa` | public | **Authorization Code + PKCE** | a browser SPA cannot keep a secret, so it is a public client and uses PKCE (`pkce.code.challenge.method=S256`). Only the standard (auth code) flow is on. |
 | `aura-ssr` | confidential | **Authorization Code** | a server can keep a secret, so it authenticates with a client secret. Standard flow only. |
 | `aura-b2b` | confidential | **Client Credentials only** | machine-to-machine, no user. `standardFlowEnabled=false`, only `serviceAccountsEnabled=true`. Its service account gets *only* `analytics-reader`. |
+| `aura-api` | confidential | none (introspection identity) | the Resource Server's own credentials, used only to call the token introspection endpoint. No login flow is enabled. |
+| `aura-seeder` | confidential | **Client Credentials only** | bootstrap seeder; its service account gets *only* `catalog-writer` so it can create the initial products without a human admin. |
 
 Every client has an **audience protocol mapper** that stamps `aud: "aura-api"` into the access
 token, so the Resource Server can verify the token was meant for it.
@@ -52,3 +55,22 @@ curl.exe --% -s -X POST http://localhost:8080/realms/aura/protocol/openid-connec
 
 # the decoded access token contains aud=aura-api and realm role analytics-reader
 ```
+
+## Get a user token for testing (authorization code + PKCE)
+
+[`get-user-token.py`](get-user-token.py) runs the same authorization-code + PKCE flow the SPA uses,
+but headless, and prints an access token. Useful for testing the Resource Server's RBAC.
+
+```
+python keycloak/get-user-token.py admin@aura.com admin123
+```
+
+## How the Resource Server validates these tokens
+
+The API gateway (Resource Server) enforces two things on every protected route:
+1. **token validation** – method 1 (default) verifies the JWT locally against this server's public
+   keys (JWKS); method 2 (on `GET /api/me`) calls the **introspection endpoint** instead.
+2. **role-based access control** – read catalog is public; cart/checkout/orders require `user`;
+   catalog writes require `admin`/`manager`; delete requires `admin`.
+
+Expected results: no token → `401`, bad/expired token → `401`, valid token but wrong role → `403`.
