@@ -7,6 +7,8 @@ const swaggerDocument = require('./swaggerDocs');
 const { validate, productSchema, cartSyncSchema, cartAddSchema, checkoutSchema } = require('./validators');
 // oauth2 guards: requireAuth validates the bearer token, requireRole enforces rbac
 const { requireAuth, requireAuthIntrospection, requireRole, AUTH_ENABLED } = require('./auth');
+// admin user-management proxied to the keycloak admin rest api
+const adminApi = require('./adminApi');
 
 const app = express();
 
@@ -640,6 +642,68 @@ app.delete('/api/products/:id', requireAuth, requireRole('admin'), async (req, r
 // while every other protected route validates locally against the jwks (validation method 1).
 app.get('/api/me', requireAuthIntrospection, (req, res) => {
   res.json({ sub: req.user.sub, username: req.user.username, roles: req.user.roles });
+});
+
+// admin user management (proxied to the keycloak admin api)
+// every route here is admin-only; the heavy lifting (accounts, roles, reset emails, 2fa) is done by keycloak.
+
+// maps an axios failure from the keycloak admin api onto the unified error envelope
+const adminError = (res, e, fallback) => {
+  const status = e.response?.status || 500;
+  sendError(res, status, fallback, e.response?.data || e.message);
+};
+
+// list all users with their app roles
+app.get('/api/admin/users', requireAuth, requireRole('admin'), async (req, res) => {
+  try {
+    res.json(await adminApi.listUsers());
+  } catch (e) {
+    adminError(res, e, 'admin_list_users_failed');
+  }
+});
+
+// create a new user and assign it a role (the core "user management" requirement)
+app.post('/api/admin/users', requireAuth, requireRole('admin'), async (req, res) => {
+  const { username, email, password, role, firstName, lastName } = req.body || {};
+  // basic input validation before touching keycloak
+  if (!username || !email || !password) return sendError(res, 400, 'validation_error', 'username, email and password are required');
+  if (!adminApi.APP_ROLES.includes(role)) return sendError(res, 400, 'validation_error', `role must be one of: ${adminApi.APP_ROLES.join(', ')}`);
+  try {
+    res.status(201).json(await adminApi.createUser({ username, email, password, role, firstName, lastName }));
+  } catch (e) {
+    adminError(res, e, 'admin_create_user_failed');
+  }
+});
+
+// change an existing user's role
+app.put('/api/admin/users/:id/role', requireAuth, requireRole('admin'), async (req, res) => {
+  const { role } = req.body || {};
+  if (!adminApi.APP_ROLES.includes(role)) return sendError(res, 400, 'validation_error', `role must be one of: ${adminApi.APP_ROLES.join(', ')}`);
+  try {
+    res.json(await adminApi.setUserRole(req.params.id, role));
+  } catch (e) {
+    adminError(res, e, 'admin_set_role_failed');
+  }
+});
+
+// trigger an admin-initiated password reset email (password recovery)
+app.post('/api/admin/users/:id/reset-password', requireAuth, requireRole('admin'), async (req, res) => {
+  try {
+    await adminApi.sendPasswordReset(req.params.id);
+    res.json({ status: 'reset email sent' });
+  } catch (e) {
+    adminError(res, e, 'admin_reset_password_failed');
+  }
+});
+
+// force a user to enrol in 2fa (totp) at next login
+app.post('/api/admin/users/:id/require-mfa', requireAuth, requireRole('admin'), async (req, res) => {
+  try {
+    await adminApi.requireMfa(req.params.id);
+    res.json({ status: 'mfa enrolment required at next login' });
+  } catch (e) {
+    adminError(res, e, 'admin_require_mfa_failed');
+  }
 });
 
 // global error handler preventing stack trace leaks

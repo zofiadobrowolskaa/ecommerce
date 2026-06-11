@@ -74,3 +74,24 @@ The API gateway (Resource Server) enforces two things on every protected route:
    catalog writes require `admin`/`manager`; delete requires `admin`.
 
 Expected results: no token → `401`, bad/expired token → `401`, valid token but wrong role → `403`.
+
+## User management, password recovery and 2FA (done by the authorization server)
+
+Admins manage users through the API gateway, but the work is ultimately performed by Keycloak's
+**admin REST API** (the gateway authenticates to it with the `aura-api` service account, which holds
+`realm-management` roles). All routes below require an `admin` token:
+
+| Endpoint | What it does (via Keycloak admin API) |
+|---|---|
+| `GET /api/admin/users` | list users with their app roles |
+| `POST /api/admin/users` | create a user and assign a role (`{username,email,password,role}`) |
+| `PUT /api/admin/users/:id/role` | switch a user's role |
+| `POST /api/admin/users/:id/reset-password` | send a password-reset email (admin-initiated recovery) |
+| `POST /api/admin/users/:id/require-mfa` | force TOTP (2fa) enrolment at next login |
+
+**Password recovery** works two ways: the self-service *Forgot Password?* link on the login page,
+and the admin-initiated reset above. Both send an email captured by **MailHog** — open the inbox at
+http://localhost:8025 to see and click the link.
+
+**2FA / MFA**: TOTP is enforced when a user has it configured. The seeded `mfa@aura.com` / `mfa123`
+account (and anyone after `require-mfa`) is forced to enrol an authenticator app at next login.

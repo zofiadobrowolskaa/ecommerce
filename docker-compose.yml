@@ -114,6 +114,11 @@ services:
       # confidential client the resource server uses to call the introspection endpoint
       - API_CLIENT_ID=aura-api
       - API_CLIENT_SECRET=api-secret
+      # keycloak admin rest api: the gateway proxies admin user-management calls here.
+      # the same aura-api client (service account with realm-management roles) authenticates these calls.
+      - KEYCLOAK_BASE_URL=http://keycloak:8080
+      - KEYCLOAK_REALM=aura
+      - KEYCLOAK_TOKEN_URI=http://keycloak:8080/realms/aura/protocol/openid-connect/token
     # healthcheck script checking gateway readiness
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
@@ -152,6 +157,13 @@ services:
     restart: "no"
 
   #  keycloak as the oauth2 authorization server
+
+  # mailhog: a fake smtp server that captures the password-recovery emails keycloak sends.
+  # web inbox at http://localhost:8025, smtp on internal port 1025.
+  mailhog:
+    image: mailhog/mailhog:latest
+    ports:
+      - "8025:8025"
 
   # dedicated postgres for keycloak, kept separate from the graded ecommerce database
   keycloak-db:
