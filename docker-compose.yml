@@ -133,6 +133,55 @@ services:
     # prevent container from restarting after successful exit
     restart: "no"
 
+  #  keycloak as the oauth2 authorization server
+
+  # dedicated postgres for keycloak, kept separate from the graded ecommerce database
+  keycloak-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ${KC_DB_USER}
+      POSTGRES_PASSWORD: ${KC_DB_PASSWORD}
+      POSTGRES_DB: ${KC_DB_NAME}
+    # only mark healthy once keycloak's database is ready to accept connections
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${KC_DB_USER} -d ${KC_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # keycloak authorization server: issues and signs the oauth2 tokens for every client
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1
+    # start-dev runs an http-only dev server; --import-realm loads the aura realm as code
+    command: ["start-dev", "--import-realm"]
+    environment:
+      # bootstrap admin used to log into the keycloak master-realm admin console
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD}
+      # persist keycloak state in postgres instead of the throwaway in-memory dev db
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/${KC_DB_NAME}
+      KC_DB_USERNAME: ${KC_DB_USER}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      # enable the /health endpoints served on the management port (9000)
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "${KEYCLOAK_PORT}:8080"
+    # mount the realm definition so docker compose up needs zero manual keycloak setup
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    # poll keycloak's readiness probe on the management port using a bash /dev/tcp request
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000; echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; cat <&3 | grep -q '\"status\": \"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    # wait for keycloak's database before booting
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+
   # react frontend application (served by nginx-unprivileged on container port 8080)
   frontend:
     build: ./frontend
