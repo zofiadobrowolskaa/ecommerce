@@ -7,6 +7,16 @@
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
 
+  "smtpServer": {
+    "host": "mailhog",
+    "port": "1025",
+    "from": "no-reply@aura.local",
+    "fromDisplayName": "AURA",
+    "ssl": "false",
+    "starttls": "false",
+    "auth": "false"
+  },
+
   "roles": {
     "realm": [
       { "name": "admin", "description": "full administrative access, manages users and catalog" },
@@ -93,13 +103,13 @@
     },
     {
       "clientId": "aura-api",
-      "name": "AURA Resource Server (introspection identity)",
+      "name": "AURA Resource Server (introspection + admin api identity)",
       "enabled": true,
       "publicClient": false,
       "secret": "api-secret",
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false
+      "serviceAccountsEnabled": true
     },
     {
       "clientId": "aura-seeder",
@@ -167,6 +177,25 @@
       "enabled": true,
       "serviceAccountClientId": "aura-seeder",
       "realmRoles": ["catalog-writer"]
+    },
+    {
+      "username": "service-account-aura-api",
+      "enabled": true,
+      "serviceAccountClientId": "aura-api",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users", "view-realm", "query-users"]
+      }
+    },
+    {
+      "username": "mfa@aura.com",
+      "email": "mfa@aura.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Mfa",
+      "lastName": "Demo",
+      "credentials": [{ "type": "password", "value": "mfa123", "temporary": false }],
+      "realmRoles": ["user"],
+      "requiredActions": ["CONFIGURE_TOTP"]
     }
   ]
 }
