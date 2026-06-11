@@ -33,6 +33,15 @@ jobs:
         echo "CATALOG_SERVICE_PORT=3002" >> .env
         echo "FRONTEND_PORT=5173" >> .env
 
+        # keycloak vars: required so the keycloak + keycloak-db services boot in CI
+        # (keycloak-db is a postgres image and refuses to start with an empty password)
+        echo "KEYCLOAK_PORT=8080" >> .env
+        echo "KC_ADMIN_USER=admin" >> .env
+        echo "KC_ADMIN_PASSWORD=admin" >> .env
+        echo "KC_DB_USER=keycloak" >> .env
+        echo "KC_DB_PASSWORD=keycloak" >> .env
+        echo "KC_DB_NAME=keycloak" >> .env
+
     # step 2: start the entire microservices stack
     - name: Start Docker Compose Stack
       run: |
