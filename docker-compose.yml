@@ -276,6 +276,25 @@ services:
       api-gateway:
         condition: service_healthy
 
+  # one-shot init: configures Google as a brokered identity provider from env credentials.
+  # keeps the google secret out of the committed realm file; skips automatically if no creds (e.g. CI).
+  keycloak-init:
+    image: quay.io/keycloak/keycloak:26.1
+    restart: "no"
+    entrypoint: ["bash"]
+    command: ["/opt/keycloak/bin/configure-google-idp.sh"]
+    environment:
+      - KC_ADMIN_USER=${KC_ADMIN_USER}
+      - KC_ADMIN_PASSWORD=${KC_ADMIN_PASSWORD}
+      # google credentials come from .env (git-ignored); empty default keeps ci working
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - ./keycloak/configure-google-idp.sh:/opt/keycloak/bin/configure-google-idp.sh:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
   # react frontend application (served by nginx-unprivileged on container port 8080)
   frontend:
     build: ./frontend
