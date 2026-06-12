@@ -2,6 +2,8 @@ import React from 'react';
 import { Routes, Route, Link, Navigate } from 'react-router-dom';
 import CartIcon from '../CartIcon';
 import ScrollToTop from '../ScrollToTop';
+import { useAppContext } from '../../context/AppContext';
+import { LogOut } from 'lucide-react';
 import '../../styles/pages/_layout.scss';
 import HomePage from '../../pages/HomePage';
 import ProductListPage from '../../pages/ProductListPage';
@@ -12,6 +14,10 @@ import OrderConfirmationPage from '../../pages/OrderConfirmationPage';
 import AccountPage from '../../pages/AccountPage';
 
 const ClientLayout = () => {
+  // staff browsing the storefront get a shortcut back to the panel + a logout, but no
+  // customer-only items (Account profile and Cart) which are meaningless for them
+  const { isStaff, logout } = useAppContext();
+
   return (
     <div className="client-app-wrapper">
       <header className="client-header">
@@ -20,8 +26,17 @@ const ClientLayout = () => {
           <Link to="/" className="nav-headers">Home</Link>
           <Link to="/products" className="nav-headers">Shop</Link>
           <Link to="/" className="title">AURA</Link>
-          <Link to="/account" className="nav-headers">Account</Link>
-          <CartIcon />
+          {/* customers get their account/profile; staff do not shop so they have no profile here */}
+          {!isStaff && <Link to="/account" className="nav-headers">Account</Link>}
+          {/* staff get a jump-back to the panel and a logout available from the storefront too */}
+          {isStaff && <Link to="/admin" className="nav-headers">Admin Panel</Link>}
+          {isStaff && (
+            <button className="nav-headers" onClick={logout} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <LogOut size={16} /> Logout
+            </button>
+          )}
+          {/* the cart is hidden for staff: admin/manager accounts browse but do not shop */}
+          {!isStaff && <CartIcon />}
         </nav>
       </header>
 

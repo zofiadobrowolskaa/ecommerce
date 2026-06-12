@@ -36,9 +36,15 @@ token, so the Resource Server can verify the token was meant for it.
 
 | Username | Password | Realm roles |
 |---|---|---|
-| `admin@aura.com` | `admin123` | admin, user |
-| `manager@aura.com` | `manager123` | manager, user |
+| `admin@aura.com` | `admin123` | admin |
+| `manager@aura.com` | `manager123` | manager |
 | `user@aura.com` | `user123` | user |
+| `mfa@aura.com` | `mfa123` | user (forced to enrol TOTP at first login) |
+
+**Separation of duties:** staff accounts (`admin`, `manager`) deliberately do **not** hold the
+`user` role. They manage the catalog/users and can browse the storefront, but the API rejects any
+attempt to use customer-only endpoints (cart, checkout) with `403`. Shopping is done with a customer
+account. Self-registered customers receive the `user` role automatically (it is a realm default role).
 
 ## Useful endpoints
 

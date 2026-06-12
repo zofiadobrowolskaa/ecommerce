@@ -2,10 +2,11 @@
   "realm": "aura",
   "enabled": true,
   "sslRequired": "none",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
+  "defaultRoles": ["user", "offline_access", "uma_authorization"],
 
   "smtpServer": {
     "host": "mailhog",
@@ -144,7 +145,7 @@
       "firstName": "Admin",
       "lastName": "Aura",
       "credentials": [{ "type": "password", "value": "admin123", "temporary": false }],
-      "realmRoles": ["admin", "user"]
+      "realmRoles": ["admin"]
     },
     {
       "username": "manager@aura.com",
@@ -154,7 +155,7 @@
       "firstName": "Manager",
       "lastName": "Aura",
       "credentials": [{ "type": "password", "value": "manager123", "temporary": false }],
-      "realmRoles": ["manager", "user"]
+      "realmRoles": ["manager"]
     },
     {
       "username": "user@aura.com",

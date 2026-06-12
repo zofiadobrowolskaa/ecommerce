@@ -320,11 +320,11 @@ A modern Single Page Application built with **React and Vite**, serving as the s
   - Order summary and confirmation
   - Order history in user profile
 
-- **User Authentication**
-  - Registration and login system
-  - User profile management
-  - Order history tracking
-  - Protected routes for authenticated users
+- **User Authentication (OAuth2 / Keycloak)**
+  - Login and registration handled by Keycloak via Authorization Code + PKCE (the SPA is a public client and never sees passwords)
+  - Roles read from the signed access token drive the UI (storefront vs. admin/staff panel)
+  - Every API call carries a bearer token; the session survives a page refresh
+  - Admin-only User Management panel (create users, assign roles, password reset, force 2FA)
 
 ## 🛠️ Admin Features
 
