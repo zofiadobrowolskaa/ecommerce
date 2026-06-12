@@ -3,6 +3,7 @@ import { Routes, Route, Link, Navigate } from 'react-router-dom';
 import CartIcon from '../CartIcon';
 import ScrollToTop from '../ScrollToTop';
 import { useAppContext } from '../../context/AppContext';
+import { confirmDialog } from '../ConfirmDialog';
 import { LogOut } from 'lucide-react';
 import '../../styles/pages/_layout.scss';
 import HomePage from '../../pages/HomePage';
@@ -18,6 +19,12 @@ const ClientLayout = () => {
   // customer-only items (Account profile and Cart) which are meaningless for them
   const { isStaff, logout } = useAppContext();
 
+  // ask for confirmation before logging out, same dialog as the customer profile
+  const handleLogout = async () => {
+    const confirmed = await confirmDialog.show('Log Out', 'Are you sure you want to log out?');
+    if (confirmed) logout();
+  };
+
   return (
     <div className="client-app-wrapper">
       <header className="client-header">
@@ -31,7 +38,7 @@ const ClientLayout = () => {
           {/* staff get a jump-back to the panel and a logout available from the storefront too */}
           {isStaff && <Link to="/admin" className="nav-headers">Admin Panel</Link>}
           {isStaff && (
-            <button className="nav-headers" onClick={logout} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <button type="button" className="nav-headers" onClick={handleLogout}>
               <LogOut size={16} /> Logout
             </button>
           )}

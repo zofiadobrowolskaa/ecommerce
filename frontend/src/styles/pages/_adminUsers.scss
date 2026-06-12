@@ -1,0 +1,77 @@
+@use '../variables' as *;
+
+.admin-users-page {
+  padding: 2rem;
+  max-width: 1100px;
+  margin: 0 auto;
+
+  h1 {
+    color: $primary-color;
+  }
+
+  .au-section {
+    margin-bottom: 2.5rem;
+  }
+
+  .au-create-form {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: center;
+
+    input, select {
+      padding: 0.6rem 0.8rem;
+      border: 1px solid #ddd;
+      border-radius: 2px;
+
+      &:focus {
+        outline: none;
+        border-color: $accent-color;
+      }
+    }
+  }
+
+  button {
+    cursor: pointer;
+    padding: 0.55rem 0.9rem;
+    background: $primary-color;
+    color: #fff;
+    border: 1px solid $primary-color;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background: $accent-color;
+      border-color: $accent-color;
+    }
+  }
+
+  .au-table {
+    width: 100%;
+    border-collapse: collapse;
+
+    th {
+      text-align: left;
+      padding: 0.5rem 0;
+      border-bottom: 2px solid #eee;
+    }
+
+    td {
+      padding: 0.6rem 0.5rem 0.6rem 0;
+      border-top: 1px solid #eee;
+      vertical-align: middle;
+    }
+  }
+
+  .au-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: center;
+
+    select {
+      padding: 0.45rem 0.6rem;
+      border: 1px solid #ddd;
+      border-radius: 2px;
+    }
+  }
+}
