@@ -1,0 +1,16 @@
+{
+  "name": "ssr-client",
+  "version": "1.0.0",
+  "description": "AURA server-side-rendered client (OAuth2 confidential client, authorization code flow)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.0",
+    "ejs": "^3.1.10",
+    "express": "^4.19.2",
+    "express-session": "^1.18.0",
+    "openid-client": "^5.7.0"
+  }
+}

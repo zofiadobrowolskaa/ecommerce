@@ -1,0 +1,25 @@
+<%- include('partials/header', { user }) %>
+
+  <h1>My Orders</h1>
+  <p class="muted">Fetched from <code>GET /api/users/&lt;your-id&gt;/orders</code> - a protected, per-user endpoint.</p>
+
+  <% if (error) { %>
+    <p class="notice"><%= error %></p>
+  <% } else if (!orders || orders.length === 0) { %>
+    <p class="muted">No orders yet for this account.</p>
+  <% } else { %>
+    <table class="table">
+      <thead><tr><th>Order</th><th>Status</th><th>Total</th></tr></thead>
+      <tbody>
+        <% orders.forEach(function (o) { %>
+          <tr>
+            <td>#<%= o.id %></td>
+            <td><%= o.status %></td>
+            <td>$<%= Number(o.totalAmount || o.total || 0).toFixed(2) %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+
+<%- include('partials/footer') %>

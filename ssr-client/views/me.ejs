@@ -1,0 +1,14 @@
+<%- include('partials/header', { user }) %>
+
+  <h1>My Identity</h1>
+  <p class="muted">Fetched from <code>GET /api/me</code> - the resource server validated the token via introspection.</p>
+
+  <table class="table">
+    <tbody>
+      <tr><th>Subject</th><td><%= me.sub %></td></tr>
+      <tr><th>Username</th><td><%= me.username %></td></tr>
+      <tr><th>Roles</th><td><%= (me.roles || []).join(', ') %></td></tr>
+    </tbody>
+  </table>
+
+<%- include('partials/footer') %>

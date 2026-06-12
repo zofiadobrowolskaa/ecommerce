@@ -1,0 +1,21 @@
+<%- include('partials/header', { user }) %>
+
+  <section class="hero">
+    <h1>AURA Portal</h1>
+    <p class="lead">A server-side-rendered companion to the AURA store.</p>
+
+    <% if (user) { %>
+      <p>Signed in as <strong><%= user.email || user.preferred_username %></strong>.</p>
+      <p>This page was rendered on the server. Your access token stays on the server - the browser only holds a session cookie.</p>
+      <div class="actions">
+        <a href="/catalog" class="btn">Browse catalog</a>
+        <a href="/orders" class="btn">My orders</a>
+        <a href="/me" class="btn">My identity</a>
+      </div>
+    <% } else { %>
+      <p>Sign in with your AURA account to view the catalog and your orders.</p>
+      <a href="/login" class="btn">Login with AURA</a>
+    <% } %>
+  </section>
+
+<%- include('partials/footer') %>
