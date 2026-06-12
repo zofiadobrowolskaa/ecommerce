@@ -1,0 +1,31 @@
+<%- include('partials/header', { user }) %>
+
+  <h1>Catalog</h1>
+  <p class="muted">Fetched from <code>GET /api/products</code> on the server using the session's access token.</p>
+
+  <div class="grid">
+    <% products.forEach(function (p) { %>
+      <%
+        // pick the first variant that has an image; product images are hosted by the frontend
+        var variants = p.variants || [];
+        var withImg = variants.find(function (v) { return v.imageUrl; });
+        var img = withImg ? imageBase + withImg.imageUrl : null;
+        var colors = variants.map(function (v) { return v.color; }).filter(Boolean);
+      %>
+      <article class="card">
+        <% if (img) { %>
+          <img class="card-img" src="<%= img %>" alt="<%= p.name %>" loading="lazy" />
+        <% } else { %>
+          <div class="card-img card-img--placeholder">AURA</div>
+        <% } %>
+        <h3><%= p.name %></h3>
+        <p class="price">$<%= Number(p.price).toFixed(2) %></p>
+        <% if (colors.length) { %>
+          <p class="muted">Colours: <%= colors.join(', ') %></p>
+        <% } %>
+        <p class="muted">SKU: <%= p.sku %> &middot; stock: <%= p.stock %> &middot; <%= variants.length %> variant(s)</p>
+      </article>
+    <% }) %>
+  </div>
+
+<%- include('partials/footer') %>

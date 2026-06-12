@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- shared page shell: every page is rendered server-side and includes this header -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AURA Portal (SSR)</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <% const u = (typeof user !== 'undefined') ? user : null; %>
+  <header class="nav">
+    <a href="/" class="brand">AURA</a>
+    <nav class="links">
+      <a href="/">Home</a>
+      <% if (u) { %>
+        <a href="/catalog">Catalog</a>
+        <a href="/orders">My Orders</a>
+        <a href="/me">Identity</a>
+      <% } %>
+    </nav>
+    <div class="account">
+      <% if (u) { %>
+        <span class="who"><%= u.email || u.preferred_username %></span>
+        <a href="/logout">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+          Logout
+        </a>
+      <% } else { %>
+        <a href="/login">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></svg>
+          Login
+        </a>
+      <% } %>
+    </div>
+  </header>
+  <main class="container">
