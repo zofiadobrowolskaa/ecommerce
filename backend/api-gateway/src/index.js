@@ -644,6 +644,27 @@ app.get('/api/me', requireAuthIntrospection, (req, res) => {
   res.json({ sub: req.user.sub, username: req.user.username, roles: req.user.roles });
 });
 
+// machine-to-machine analytics feed: combines the postgres order report (prisma raw sql) with the
+// mongo top-rated products (aggregation pipeline). gated to the analytics-reader role, which is held
+// only by the b2b client's service account - demonstrating minimal privileges for the client-credentials flow.
+app.get('/api/analytics', requireAuth, requireRole('analytics-reader'), async (req, res) => {
+  try {
+    // pull both reports in parallel from the two domain services
+    const [ordersRes, ratingsRes] = await Promise.all([
+      axios.get(`${INVENTORY_SERVICE}/analytics/orders-report`),
+      axios.get(`${CATALOG_SERVICE}/analytics/average-ratings?limit=5`)
+    ]);
+    const orders = ordersRes.data[0] || { totalOrders: 0, revenue: 0 };
+    res.json({
+      generatedAt: new Date().toISOString(),
+      orders: { totalOrders: orders.totalOrders, revenue: orders.revenue || 0 },
+      topRatedProducts: ratingsRes.data
+    });
+  } catch (e) {
+    handleError(res, e, 'analytics_failed');
+  }
+});
+
 // admin user management (proxied to the keycloak admin api)
 // every route here is admin-only; the heavy lifting (accounts, roles, reset emails, 2fa) is done by keycloak.
 
