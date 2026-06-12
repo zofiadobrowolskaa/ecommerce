@@ -1,0 +1,9 @@
+{
+  "name": "b2b-client",
+  "version": "1.0.0",
+  "description": "AURA backend-to-backend client (OAuth2 client credentials flow)",
+  "main": "src/worker.js",
+  "scripts": {
+    "start": "node src/worker.js"
+  }
+}

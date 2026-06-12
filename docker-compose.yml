@@ -219,6 +219,28 @@ services:
       keycloak-db:
         condition: service_healthy
 
+  # client 3: backend-to-backend worker (oauth2 client credentials flow, no user/browser).
+  # authenticates as the aura-b2b service account and periodically pulls the analytics feed.
+  b2b-client:
+    build: ./b2b-client
+    environment:
+      # token endpoint reachable inside the docker network
+      - KEYCLOAK_TOKEN_URI=http://keycloak:8080/realms/aura/protocol/openid-connect/token
+      - B2B_CLIENT_ID=aura-b2b
+      - B2B_CLIENT_SECRET=b2b-secret
+      # the resource server, reachable inside the docker network
+      - API_BASE_URL=http://api-gateway:3000
+      - ANALYTICS_PATH=/api/analytics
+      - POLL_INTERVAL_MS=20000
+    # keep the worker running; restart it if it ever crashes
+    restart: unless-stopped
+    # needs keycloak (token) and the api-gateway (analytics) available
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      api-gateway:
+        condition: service_healthy
+
   # client 2: server-side-rendered app (oauth2 confidential client, authorization code flow).
   # keeps tokens in a server-side session; the browser only holds a session cookie.
   ssr-client:
