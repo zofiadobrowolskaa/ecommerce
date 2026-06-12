@@ -1,73 +1,23 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import ProfilePage from './ProfilePage';
-import toast from 'react-hot-toast';
 import '../styles/pages/_accountPage.scss';
-import { useNavigate } from 'react-router-dom';
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import * as Yup from 'yup';
-import { validateEmail } from '../utils/validationUtils';
+import { LogIn, UserPlus } from 'lucide-react';
 
-const LoginSchema = Yup.object().shape({
-  email: Yup.string()
-    .required('Email is required')
-    .test('valid-email', 'Please enter a valid email address (e.g. user@domain.com)', validateEmail),
-  password: Yup.string()
-    .required('Password is required'),
-});
-
-const RegisterSchema = Yup.object().shape({
-  name: Yup.string()
-    .min(2, 'Name is too short')
-    .matches(/^[\p{L}\s-]+$/u, 'Name can only contain letters')
-    .required('Name is required'),
-  surname: Yup.string()
-    .min(2, 'Surname is too short')
-    .matches(/^[\p{L}\s-]+$/u, 'Surname can only contain letters')
-    .required('Surname is required'),
-  email: Yup.string()
-    .required('Email is required')
-    .test('valid-email', 'Please enter a valid email address (e.g. user@domain.com)', validateEmail),
-  password: Yup.string()
-    .min(6, 'Password must be at least 6 characters')
-    .required('Password is required'),
-  confirmPassword: Yup.string()
-    .oneOf([Yup.ref('password'), null], 'Passwords must match')
-    .required('Confirm Password is required'),
-});
-
+// the account page no longer collects credentials itself.
+// login and register hand off to keycloak's hosted pages (authorization code + pkce),
+// so passwords never touch the spa.
 const AccountPage = () => {
-  const { user, login, register } = useAppContext();
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('login');
+  const { user, isStaff, login, register } = useAppContext();
 
-  const handleLoginSubmit = async (values, { setSubmitting }) => {
-    const result = await login(values.email, values.password);
-    setSubmitting(false);
-    
-    if (result.success) {
-      toast.success('Logged in successfully!');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      navigate('/');
-    } else {
-      toast.error(result.message);
-    }
-  };
+  // staff have no customer profile; send them straight to the management panel.
+  // this also makes admin/manager land on the panel right after login (login returns to /account).
+  if (user && isStaff) {
+    return <Navigate to="/admin" replace />;
+  }
 
-  const handleRegisterSubmit = async (values, { setSubmitting }) => {
-    const result = await register(values.email, values.password, values.name, values.surname);
-    setSubmitting(false);
-
-    if (result.success) {
-      toast.success('Account created successfully!');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      navigate('/');
-    } else {
-      toast.error(result.message);
-    }
-  };
-
-  // logged in user view
+  // a logged-in customer sees their profile
   if (user) {
     return <ProfilePage />;
   }
@@ -75,146 +25,30 @@ const AccountPage = () => {
   return (
     <div className="account-page">
       <div className="auth-card">
-        {/* tabs to switch between Login and Register */}
-        <div className="auth-tabs">
-          <button 
-            className={`tab-btn ${activeTab === 'login' ? 'active' : ''}`}
-            onClick={() => setActiveTab('login')}
-          >
-            Login
-          </button>
-          <button 
-            className={`tab-btn ${activeTab === 'register' ? 'active' : ''}`}
-            onClick={() => setActiveTab('register')}
-          >
-            Register
-          </button>
-        </div>
-
-        {/* form content based on active tab */}
         <div className="auth-content">
-          {activeTab === 'login' ? (
-            <Formik
-              key="login"
-              initialValues={{ email: '', password: '' }}
-              validationSchema={LoginSchema}
-              onSubmit={handleLoginSubmit}
+          <div className="auth-form fade-in">
+            <h2>Welcome to AURA</h2>
+            <p style={{ textAlign: 'center', marginBottom: '1.5rem', color: '#666' }}>
+              Sign in securely with your AURA account.
+            </p>
+
+            {/* redirects to keycloak to authenticate, then returns with a token */}
+            <button type="button" className="auth-submit-btn" onClick={login}>
+              <LogIn size={18} style={{ verticalAlign: 'middle', marginRight: 8 }} />
+              Login
+            </button>
+
+            {/* redirects to keycloak's self-service registration page */}
+            <button
+              type="button"
+              className="auth-submit-btn"
+              style={{ marginTop: '0.75rem', background: 'transparent', border: '1px solid currentColor' }}
+              onClick={register}
             >
-              {({ isSubmitting, touched, errors }) => (
-                <Form className="auth-form fade-in">
-                  <h2>Welcome Back</h2>
-                  
-                  <div className="form-group">
-                    <label htmlFor="login-email">Email Address</label>
-                    <Field 
-                      type="email" 
-                      name="email"
-                      id="login-email"
-                      placeholder="Enter your email"
-                      className={touched.email && errors.email ? 'input-error' : ''}
-                    />
-                    <ErrorMessage name="email" component="div" className="error-message" />
-                  </div>
-
-                  <div className="form-group">
-                    <label htmlFor="login-password">Password</label>
-                    <Field 
-                      type="password" 
-                      name="password"
-                      id="login-password"
-                      placeholder="Enter your password"
-                      className={touched.password && errors.password ? 'input-error' : ''}
-                    />
-                    <ErrorMessage name="password" component="div" className="error-message" />
-                  </div>
-
-                  <button type="submit" className="auth-submit-btn" disabled={isSubmitting}>
-                    {isSubmitting ? 'Processing...' : 'Login'}
-                  </button>
-                </Form>
-              )}
-            </Formik>
-          ) : (
-         
-            <Formik
-              key="register"
-              initialValues={{ name: '', surname: '', email: '', password: '', confirmPassword: '' }}
-              validationSchema={RegisterSchema}
-              onSubmit={handleRegisterSubmit}
-            >
-              {({ isSubmitting, touched, errors }) => (
-                <Form className="auth-form fade-in">
-                  <h2>Create Account</h2>
-                  
-                  <div className="form-row">
-                    <div className="form-group">
-                      <label htmlFor="reg-name">First Name</label>
-                      <Field 
-                        type="text" 
-                        name="name"
-                        id="reg-name"
-                        placeholder="Enter your name"
-                        className={touched.name && errors.name ? 'input-error' : ''}
-                      />
-                      <ErrorMessage name="name" component="div" className="error-message" />
-                    </div>
-                    
-                    <div className="form-group">
-                      <label htmlFor="reg-surname">Last Name</label>
-                      <Field 
-                        type="text" 
-                        name="surname"
-                        id="reg-surname"
-                        placeholder="Enter your surname"
-                        className={touched.surname && errors.surname ? 'input-error' : ''}
-                      />
-                      <ErrorMessage name="surname" component="div" className="error-message" />
-                    </div>
-                  </div>
-
-                  <div className="form-group">
-                    <label htmlFor="reg-email">Email Address</label>
-                    <Field 
-                      type="email" 
-                      name="email"
-                      id="reg-email"
-                      placeholder="Enter your email"
-                      className={touched.email && errors.email ? 'input-error' : ''}
-                    />
-                    <ErrorMessage name="email" component="div" className="error-message" />
-                  </div>
-                  
-                  <div className="form-group">
-                    <label htmlFor="reg-password">Password</label>
-                    <Field 
-                      type="password" 
-                      name="password"
-                      id="reg-password"
-                      placeholder="Min. 6 characters"
-                      className={touched.password && errors.password ? 'input-error' : ''}
-                    />
-                    <ErrorMessage name="password" component="div" className="error-message" />
-                  </div>
-
-                  <div className="form-group">
-                    <label htmlFor="reg-confirmPassword">Confirm Password</label>
-                    <Field 
-                      type="password" 
-                      name="confirmPassword"
-                      id="reg-confirmPassword"
-                      placeholder="Repeat password"
-                      className={touched.confirmPassword && errors.confirmPassword ? 'input-error' : ''}
-                    />
-                    <ErrorMessage name="confirmPassword" component="div" className="error-message" />
-                  </div>
-
-                  <button type="submit" className="auth-submit-btn" disabled={isSubmitting}>
-                    {isSubmitting ? 'Processing...' : 'Create Account'}
-                  </button>
-                </Form>
-              )}
-            </Formik>
-          )}
+              <UserPlus size={18} style={{ verticalAlign: 'middle', marginRight: 8 }} />
+              Create Account
+            </button>
+          </div>
         </div>
       </div>
     </div>

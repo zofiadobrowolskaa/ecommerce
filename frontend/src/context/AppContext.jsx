@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useMemo, useState, useEffect, useCallback } from 'react';
 import useLocalStorage from '../hooks/useLocalStorage';
-import { authService } from '../auth/authService';
+import keycloak, { getRoles } from '../auth/keycloak';
+import toast from 'react-hot-toast';
 import * as cartApi from '../api/cart';
 import * as ordersApi from '../api/orders';
 import * as productsApi from '../api/products';
@@ -54,18 +55,19 @@ export const AppProvider = ({ children }) => {
   // server sync still runs after every change to keep backend in sync
   const [cart, setCart] = useLocalStorage('cart', []);
 
-  const [userRole, setUserRole] = useLocalStorage('userRole', 'client');
   const [discount, setDiscount] = useLocalStorage('discount', { code: '', percentage: 0 });
 
   // orders saved locally for the dashboard after each successful checkout
   const [orders, setOrders] = useLocalStorage('orders', []);
 
   const [user, setUser] = useState(null);
+  // realm roles read from the keycloak access token; drives all role-based ui decisions
+  const [roles, setRoles] = useState([]);
   const [profile, setProfileState] = useState(defaultProfile);
 
-  // returns the authenticated userId or a persistent guest uuid stored in localStorage
+  // returns the authenticated userId (keycloak subject) or a persistent guest uuid for anonymous carts
   const getUserId = useCallback(() => {
-    if (user?.userId) return user.userId;
+    if (keycloak.authenticated && keycloak.subject) return keycloak.subject;
     let guestId = localStorage.getItem('guestUserId');
     if (!guestId) {
       // crypto.randomUUID is available in all modern browsers
@@ -73,7 +75,7 @@ export const AppProvider = ({ children }) => {
       localStorage.setItem('guestUserId', guestId);
     }
     return guestId;
-  }, [user]);
+  }, []);
 
   // re-fetches the full product list from the api gateway and updates local state
   // sorts by id so position in the list is stable and does not change after edits
@@ -92,33 +94,28 @@ export const AppProvider = ({ children }) => {
     refreshProducts();
   }, [refreshProducts]);
 
-  // initialize authentication state from the stored token
+  // initialize authentication state from the keycloak token (set during keycloak.init in main.jsx)
   useEffect(() => {
-    const initAuth = () => {
-      const currentUser = authService.getCurrentUser();
-      if (currentUser) {
-        setUser(currentUser);
-        setProfileState({
-          name: currentUser.name || '',
-          surname: currentUser.surname || '',
-          email: currentUser.email || '',
-          phone: currentUser.phone || '',
-          address: currentUser.address || '',
-          house_number: currentUser.house_number || '',
-          flat_number: currentUser.flat_number || '',
-          postalCode: currentUser.postalCode || '',
-          city: currentUser.city || '',
-          country: currentUser.country || '',
-        });
-      }
+    if (!keycloak.authenticated) return;
+    const t = keycloak.tokenParsed || {};
+    // identity (id, email, name) comes straight from the signed token - never from local storage
+    const u = {
+      userId: keycloak.subject,
+      email: t.email || '',
+      name: t.given_name || '',
+      surname: t.family_name || '',
+      roles: getRoles(),
     };
-    initAuth();
+    setUser(u);
+    setRoles(getRoles());
+    // shipping/contact details are app data, stored locally per user; identity still comes from the token
+    const saved = JSON.parse(localStorage.getItem(`profile-${keycloak.subject}`) || '{}');
+    setProfileState({ ...defaultProfile, name: u.name, surname: u.surname, email: u.email, ...saved });
   }, []);
 
-  const isAdmin = userRole === 'admin';
-  const loginAs = (role) => {
-    if (role === 'admin' || role === 'client') setUserRole(role);
-  };
+  // admin sees the full panel; manager is also staff (catalog/moderation) so shares the staff layout
+  const isAdmin = roles.includes('admin');
+  const isStaff = roles.includes('admin') || roles.includes('manager');
 
   const cartTotal = useMemo(() => calculateCartTotal(cart, products), [cart, products]);
   const discountValue = useMemo(() => cartTotal * discount.percentage, [cartTotal, discount]);
@@ -153,6 +150,12 @@ export const AppProvider = ({ children }) => {
 
   // add a product variant to the cart, merging quantity if already present
   const addToCart = useCallback((productId, variantId, quantity = 1, size = null) => {
+    // separation of duties: staff (admin/manager) accounts can browse the store but are not
+    // customers, so they cannot place orders. the backend enforces this too (403 on cart/checkout).
+    if (isStaff) {
+      toast.error('Staff accounts cannot place orders - use a customer account to shop');
+      return;
+    }
     const idx = cart.findIndex(
       item => item.productId === productId && item.variantId === variantId && item.size === size
     );
@@ -164,7 +167,7 @@ export const AppProvider = ({ children }) => {
       newCart = [...cart, { productId, variantId, quantity, size }];
     }
     syncCartWithServer(newCart);
-  }, [cart, syncCartWithServer]);
+  }, [cart, syncCartWithServer, isStaff]);
 
   const removeFromCart = useCallback((productId, variantId, size = null) => {
     const newCart = cart.filter(
@@ -222,55 +225,26 @@ export const AppProvider = ({ children }) => {
 
   const removeOrder = useCallback((id) => setOrders(prev => prev.filter(o => o.id !== id)), [setOrders]);
 
-  const login = useCallback(async (email, password) => {
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      const userData = authService.login(email, password);
-      setUser(userData);
-      setProfileState({ ...defaultProfile, ...userData });
-      return { success: true };
-    } catch (error) {
-      return { success: false, message: error.message };
-    }
-  }, []);
-
-  const register = useCallback(async (email, password, name, surname) => {
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      const userData = authService.register(email, password, name, surname);
-      setUser(userData);
-      setProfileState({
-        ...defaultProfile,
-        name: userData.name,
-        surname: userData.surname,
-        email: userData.email,
-      });
-      return { success: true };
-    } catch (error) {
-      return { success: false, message: error.message };
-    }
-  }, []);
+  // login/register redirect the browser to keycloak's hosted pages (authorization code + pkce).
+  // the spa never sees the password - keycloak handles credentials and sends back a token.
+  const login = useCallback(() => keycloak.login(), []);
+  const register = useCallback(() => keycloak.register(), []);
 
   const logout = useCallback(() => {
-    authService.logout();
-    setUser(null);
-    setProfileState(defaultProfile);
-    // clear the server cart tied to this user
-    syncCartWithServer([]);
-    setDiscount({ code: '', percentage: 0 });
-  }, [syncCartWithServer, setDiscount]);
+    // clear the server cart tied to this user, then end the keycloak session and return home
+    cartApi.syncCart(getUserId(), []).catch(() => {});
+    keycloak.logout({ redirectUri: window.location.origin });
+  }, [getUserId]);
 
+  // shipping/contact details are app-local; persist them per user so they survive a refresh.
+  // identity fields (email/name) stay sourced from the token and are not editable here.
   const updateProfile = useCallback((updatedData) => {
-    try {
-      setProfileState(prev => ({ ...prev, ...updatedData }));
-      if (user) {
-        const updatedUser = authService.updateUser(updatedData);
-        setUser(updatedUser);
-      }
-    } catch {
-      // profile update failed silently
-    }
-  }, [user]);
+    setProfileState(prev => {
+      const next = { ...prev, ...updatedData };
+      if (keycloak.subject) localStorage.setItem(`profile-${keycloak.subject}`, JSON.stringify(next));
+      return next;
+    });
+  }, []);
 
   // creates a new product via the backend saga then refreshes the product list
   const addProduct = useCallback(async (newProduct) => {
@@ -302,7 +276,7 @@ export const AppProvider = ({ children }) => {
     products, setProducts,
     cart, addToCart, removeFromCart, updateQuantity, cartTotal,
     discount, applyDiscount, discountValue, cartTotalAfterDiscount: cartTotal - discountValue,
-    userRole, loginAs, isAdmin,
+    isAdmin, isStaff, roles,
     orders, placeOrder, removeOrder,
     login, logout, register, user,
     profile, updateProfile,
