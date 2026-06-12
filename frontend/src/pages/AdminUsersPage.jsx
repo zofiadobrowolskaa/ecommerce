@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import * as adminUsers from '../api/adminUsers';
+import '../styles/pages/_adminUsers.scss';
 
 // admin panel page that drives the keycloak-backed user management endpoints.
 // it lets an admin list users, create them with a role, change roles, send a password reset
@@ -74,13 +75,13 @@ const AdminUsersPage = () => {
   };
 
   return (
-    <div className="admin-users-page" style={{ padding: '1rem' }}>
+    <div className="admin-users-page">
       <h1>User Management</h1>
 
       {/* create user form */}
-      <section style={{ marginBottom: '2rem' }}>
+      <section className="au-section">
         <h2>Create user</h2>
-        <form onSubmit={handleCreate} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <form onSubmit={handleCreate} className="au-create-form">
           <input placeholder="email" type="email" required value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <input placeholder="password" type="text" required value={form.password}
@@ -93,26 +94,28 @@ const AdminUsersPage = () => {
       </section>
 
       {/* user list with per-user actions */}
-      <section>
+      <section className="au-section">
         <h2>Users</h2>
         {loading ? <p>Loading…</p> : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="au-table">
             <thead>
-              <tr><th align="left">Username</th><th align="left">Roles</th><th align="left">Actions</th></tr>
+              <tr><th>Username</th><th>Roles</th><th>Actions</th></tr>
             </thead>
             <tbody>
               {users.map((u) => (
-                <tr key={u.id} style={{ borderTop: '1px solid #eee' }}>
+                <tr key={u.id}>
                   <td>{u.username}</td>
                   <td>{u.roles.join(', ') || '—'}</td>
-                  <td style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', padding: '0.4rem 0' }}>
-                    {/* change role */}
-                    <select defaultValue="" onChange={(e) => e.target.value && handleRole(u.id, e.target.value)}>
-                      <option value="" disabled>set role…</option>
-                      {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-                    </select>
-                    <button onClick={() => handleReset(u.id)}>Reset password</button>
-                    <button onClick={() => handleMfa(u.id)}>Require MFA</button>
+                  <td>
+                    <div className="au-actions">
+                      {/* change role */}
+                      <select defaultValue="" onChange={(e) => e.target.value && handleRole(u.id, e.target.value)}>
+                        <option value="" disabled>set role…</option>
+                        {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                      <button onClick={() => handleReset(u.id)}>Reset password</button>
+                      <button onClick={() => handleMfa(u.id)}>Require MFA</button>
+                    </div>
                   </td>
                 </tr>
               ))}

@@ -1,6 +1,9 @@
 {
   "realm": "aura",
   "enabled": true,
+  "displayName": "AURA",
+  "displayNameHtml": "AURA",
+  "loginTheme": "aura",
   "sslRequired": "none",
   "registrationAllowed": true,
   "loginWithEmailAllowed": true,

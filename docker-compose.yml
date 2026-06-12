@@ -202,9 +202,11 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     ports:
       - "${KEYCLOAK_PORT}:8080"
-    # mount the realm definition so docker compose up needs zero manual keycloak setup
+    # mount the realm definition so docker compose up needs zero manual keycloak setup,
+    # plus the custom aura login theme used by the realm
     volumes:
       - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      - ./keycloak/themes:/opt/keycloak/themes:ro
     # poll keycloak's readiness probe on the management port using a bash /dev/tcp request
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000; echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; cat <&3 | grep -q '\"status\": \"UP\"'"]

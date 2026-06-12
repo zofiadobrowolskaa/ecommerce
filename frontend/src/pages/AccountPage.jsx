@@ -28,24 +28,17 @@ const AccountPage = () => {
         <div className="auth-content">
           <div className="auth-form fade-in">
             <h2>Welcome to AURA</h2>
-            <p style={{ textAlign: 'center', marginBottom: '1.5rem', color: '#666' }}>
-              Sign in securely with your AURA account.
-            </p>
+            <p className="auth-subtitle">Sign in securely with your AURA account.</p>
 
             {/* redirects to keycloak to authenticate, then returns with a token */}
             <button type="button" className="auth-submit-btn" onClick={login}>
-              <LogIn size={18} style={{ verticalAlign: 'middle', marginRight: 8 }} />
+              <LogIn size={18} />
               Login
             </button>
 
             {/* redirects to keycloak's self-service registration page */}
-            <button
-              type="button"
-              className="auth-submit-btn"
-              style={{ marginTop: '0.75rem', background: 'transparent', border: '1px solid currentColor' }}
-              onClick={register}
-            >
-              <UserPlus size={18} style={{ verticalAlign: 'middle', marginRight: 8 }} />
+            <button type="button" className="auth-submit-btn auth-submit-btn--secondary" onClick={register}>
+              <UserPlus size={18} />
               Create Account
             </button>
           </div>

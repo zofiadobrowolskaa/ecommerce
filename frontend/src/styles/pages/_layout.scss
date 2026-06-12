@@ -20,18 +20,36 @@
       text-transform: uppercase;
       letter-spacing: 1px;
       font-weight: 500;
-      
+
       &:last-child {
           margin-right: 0;
       }
 
     }
 
+    button.nav-headers {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      font: inherit;
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: 500;
+      color: $primary-color;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     .nav-headers, .cart-icon {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
 
       &:hover {
-        transform: scale(1.02);
+        transform: scale(1.05);
+        color: $accent-color;
       }
     }
 
@@ -68,31 +86,29 @@
   margin-top: $spacing-unit * 4;
 }
 
-.role-switcher-container {
-  background: #333;
-  color: #fff;
-  padding: 0.5rem $spacing-unit;
-  text-align: center;
-  font-size: 0.9rem;
+// admin top bar: nav links grouped on the left, account identity + logout on the right.
+// this is the conventional dashboard layout (instead of everything crammed together).
+.admin-header .main-nav {
+  justify-content: space-between;
 
-  .current-role {
-      font-weight: bold;
-      color: $accent-color;
+  .nav-left, .nav-right {
+    display: flex;
+    align-items: center;
+    gap: $spacing-unit * 1.5;
   }
 
-  button {
-    background: transparent; 
-    color: #fff;
-    border: 1px solid #fff;
-    padding: 0.3rem 0.8rem;
-    margin-left: 1rem;
-    font-size: 0.8rem;
-    border-radius: 20px;
-    
-    &:hover {
-      background: $accent-color;
-      border-color: $accent-color;
-      transform: translateY(-1px);
-    }
+  // the groups space their items with flex gap, so drop the shared per-link right margin
+  .nav-left a, .nav-right a, .nav-left button, .nav-right button {
+    margin-right: 0;
+  }
+
+  // logged-in account email: shown subtly on the right as context, not as a clickable nav item
+  // (lower-case, muted, smaller) - the common professional pattern for an admin top bar
+  .nav-user {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+    font-size: 0.85rem;
+    color: #888;
   }
 }

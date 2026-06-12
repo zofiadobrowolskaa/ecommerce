@@ -5,6 +5,7 @@ import ProductManagementPage from '../../pages/ProductManagementPage';
 import AdminUsersPage from '../../pages/AdminUsersPage';
 import ScrollToTop from '../ScrollToTop';
 import { useAppContext } from '../../context/AppContext';
+import { confirmDialog } from '../ConfirmDialog';
 import { LogOut } from 'lucide-react';
 import '../../styles/pages/_layout.scss';
 
@@ -12,29 +13,35 @@ const AdminLayout = () => {
   // only full admins manage users; managers are staff but cannot reach the user-management area
   const { isAdmin, user, logout } = useAppContext();
 
+  // ask for confirmation before logging out, same as the customer side
+  const handleLogout = async () => {
+    const confirmed = await confirmDialog.show('Log Out', 'Are you sure you want to log out?');
+    if (confirmed) logout();
+  };
+
   return (
     <div className="admin-app-wrapper">
       <header className="admin-header">
         <nav className="main-nav">
-          {/* admin panel navigation */}
-          <Link to="/admin/dashboard" className="nav-headers">Dashboard</Link>
-          <Link to="/admin/dashboard" className="title">AURA</Link>
-          <Link to="/admin/products" className="nav-headers">
-            Product Management
-          </Link>
-          {/* user management is admin-only */}
-          {isAdmin && <Link to="/admin/users" className="nav-headers">User Management</Link>}
-          {/* lets staff jump to the public storefront without logging out */}
-          <Link to="/" className="nav-headers">View Store</Link>
+          {/* left group: brand + section links */}
+          <div className="nav-left">
+            <Link to="/admin/dashboard" className="title">AURA</Link>
+            <Link to="/admin/dashboard" className="nav-headers">Dashboard</Link>
+            <Link to="/admin/products" className="nav-headers">Product Management</Link>
+            {/* user management is admin-only */}
+            {isAdmin && <Link to="/admin/users" className="nav-headers">User Management</Link>}
+            {/* lets staff jump to the public storefront without logging out */}
+            <Link to="/" className="nav-headers">View Store</Link>
+          </div>
 
-          {/* current account + logout: switching roles now means logging out and signing in
-              as a different keycloak account (there is no fake role switcher anymore) */}
-          <span className="nav-headers" style={{ marginLeft: 'auto', opacity: 0.8 }}>
-            {user?.email}
-          </span>
-          <button className="nav-headers" onClick={logout} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <LogOut size={16} /> Logout
-          </button>
+          {/* right group: logged-in account + logout. switching roles means logging out and
+              signing in as a different keycloak account (there is no fake role switcher anymore) */}
+          <div className="nav-right">
+            <span className="nav-user">{user?.email}</span>
+            <button type="button" className="nav-headers" onClick={handleLogout}>
+              <LogOut size={16} /> Logout
+            </button>
+          </div>
         </nav>
       </header>
 

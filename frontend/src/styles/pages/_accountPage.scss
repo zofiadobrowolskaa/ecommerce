@@ -111,15 +111,38 @@
       letter-spacing: 0.1em;
       cursor: pointer;
       transition: background 0.3s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
 
       &:hover {
-        background: #454444;;
+        background: $accent-color;
       }
 
       &:disabled {
         background: #ccc;
         cursor: not-allowed;
       }
+
+      &--secondary {
+        margin-top: 0.75rem;
+        background: transparent;
+        color: $primary-color;
+        border: 1px solid $primary-color;
+
+        &:hover {
+          background: transparent;
+          color: $accent-color;
+          border-color: $accent-color;
+        }
+      }
+    }
+
+    .auth-subtitle {
+      text-align: center;
+      margin: 0 0 1.5rem;
+      color: #666;
     }
   }
 
