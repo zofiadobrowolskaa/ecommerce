@@ -157,6 +157,38 @@ app.get('/me', requireLogin, async (req, res) => {
   }
 });
 
+// external oauth2 api (google): retrieve the user's google access token that keycloak stored when
+// they signed in with google, then call real google api (userinfo) with it and render the result.
+app.get('/google', requireLogin, async (req, res) => {
+  try {
+    const token = await accessToken(req);
+    // keycloak's broker endpoint returns the stored google token for the current user.
+    // this works only if the user logged in via "sign in with google".
+    const brokerRes = await axios.get(`${KC_INTERNAL}/broker/google/token`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    // keycloak forwards google's token response; it may be json or form-encoded - handle both
+    let googleToken;
+    if (typeof brokerRes.data === 'object' && brokerRes.data.access_token) {
+      googleToken = brokerRes.data.access_token;
+    } else {
+      googleToken = new URLSearchParams(brokerRes.data).get('access_token');
+    }
+    // call google's external, oauth2-protected userinfo api with the google token
+    const profile = await axios.get('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${googleToken}` }
+    });
+    res.render('google', { profile: profile.data, user: req.session.tokens.claims, error: null });
+  } catch (e) {
+    // most common reason: the user did not sign in with google, so no google token is stored
+    res.render('google', {
+      profile: null,
+      user: req.session.tokens.claims,
+      error: 'No linked Google identity. Log out and use "Sign in with Google" on the login page first.'
+    });
+  }
+});
+
 // rp-initiated logout: end the keycloak session and clear ours
 app.get('/logout', (req, res) => {
   const idToken = req.session.tokens?.id_token;

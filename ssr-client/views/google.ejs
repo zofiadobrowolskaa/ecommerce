@@ -1,0 +1,21 @@
+<%- include('partials/header', { user }) %>
+
+  <h1>Google Profile</h1>
+  <p class="muted">Fetched from Google's external OAuth2-protected API
+    (<code>https://www.googleapis.com/oauth2/v3/userinfo</code>) using the Google token that Keycloak
+    stored when you signed in with Google.</p>
+
+  <% if (error) { %>
+    <p class="notice"><%= error %></p>
+  <% } else { %>
+    <div class="card" style="max-width:420px">
+      <% if (profile.picture) { %>
+        <img class="card-img" src="<%= profile.picture %>" alt="Google avatar" referrerpolicy="no-referrer" />
+      <% } %>
+      <h3><%= profile.name %></h3>
+      <p class="muted">Email: <%= profile.email %> (<%= profile.email_verified ? 'verified' : 'unverified' %>)</p>
+      <p class="muted">Google subject: <%= profile.sub %></p>
+    </div>
+  <% } %>
+
+<%- include('partials/footer') %>
