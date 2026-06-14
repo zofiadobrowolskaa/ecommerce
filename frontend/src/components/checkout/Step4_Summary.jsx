@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { useAppContext } from '../../context/AppContext';
 
 const Step4Summary = ({ prevStep, formData, cartTotal, cartItems, shippingCost, discountValue }) => {
@@ -27,9 +28,15 @@ const Step4Summary = ({ prevStep, formData, cartTotal, cartItems, shippingCost, 
       // short delay so the user sees the success message before redirect
       setTimeout(() => navigate(`/order-confirmation/${newOrderId}`), 1000);
     } catch (err) {
-      // backend returned an error (e.g. out of stock, validation failure)
+      // backend returned an error; give a specific message for the common case (409 = oversell)
+      // instead of a vague "payment error".
       console.error('checkout failed', err);
       setPaymentStatus('error');
+      if (err.response?.status === 409) {
+        toast.error('Some items exceed available stock. Please lower the quantity in your cart.');
+      } else {
+        toast.error('Could not place the order. Please try again.');
+      }
     }
   };
 
