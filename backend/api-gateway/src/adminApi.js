@@ -110,6 +110,21 @@ async function requireMfa(userId) {
   await axios.put(`${ADMIN}/users/${userId}`, { requiredActions: ['CONFIGURE_TOTP'] }, { headers: await authHeader() });
 }
 
+// disables 2fa for a user: deletes their TOTP credential(s) so login no longer asks for a code,
+// and clears any pending CONFIGURE_TOTP action so they are not re-prompted to set it up.
+async function removeMfa(userId) {
+  const headers = await authHeader();
+  // 1) remove every otp (totp) credential the user has
+  const { data: creds } = await axios.get(`${ADMIN}/users/${userId}/credentials`, { headers });
+  await Promise.all((creds || [])
+    .filter((c) => c.type === 'otp')
+    .map((c) => axios.delete(`${ADMIN}/users/${userId}/credentials/${c.id}`, { headers })));
+  // 2) drop only the CONFIGURE_TOTP required action, keeping any others intact
+  const { data: user } = await axios.get(`${ADMIN}/users/${userId}`, { headers });
+  const requiredActions = (user.requiredActions || []).filter((a) => a !== 'CONFIGURE_TOTP');
+  await axios.put(`${ADMIN}/users/${userId}`, { requiredActions }, { headers });
+}
+
 // fetches a single user's keycloak representation (used to guard deletion)
 async function getUser(userId) {
   const { data } = await axios.get(`${ADMIN}/users/${userId}`, { headers: await authHeader() });
@@ -121,4 +136,4 @@ async function deleteUser(userId) {
   await axios.delete(`${ADMIN}/users/${userId}`, { headers: await authHeader() });
 }
 
-module.exports = { APP_ROLES, listUsers, getUser, createUser, setUserRole, sendPasswordReset, requireMfa, deleteUser };
+module.exports = { APP_ROLES, listUsers, getUser, createUser, setUserRole, sendPasswordReset, requireMfa, removeMfa, deleteUser };

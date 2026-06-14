@@ -749,6 +749,16 @@ app.post('/api/admin/users/:id/require-mfa', requireAuth, requireRole('admin'), 
   }
 });
 
+// disable 2fa (totp) for a user (admin only)
+app.post('/api/admin/users/:id/remove-mfa', requireAuth, requireRole('admin'), async (req, res) => {
+  try {
+    await adminApi.removeMfa(req.params.id);
+    res.json({ status: 'mfa disabled' });
+  } catch (e) {
+    adminError(res, e, 'admin_remove_mfa_failed');
+  }
+});
+
 // permanently delete a user account (admin only).
 //  - an admin cannot delete their own account
 //  - machine identities (service-account-*) belong to the oauth2 clients and must never be removed
