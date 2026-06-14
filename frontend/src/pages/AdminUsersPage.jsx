@@ -35,9 +35,14 @@ const AdminUsersPage = () => {
   // creates a user then refreshes the list
   const handleCreate = async (e) => {
     e.preventDefault();
-    // validate the email before hitting keycloak, with a clear message
+    // validate in JS (the form uses noValidate) so messages are our own English text,
+    // not the browser's locale-dependent native popup.
     if (!EMAIL_RE.test(form.email.trim())) {
       toast.error('Please enter a valid email address');
+      return;
+    }
+    if (!form.password) {
+      toast.error('Password is required');
       return;
     }
     try {
@@ -84,6 +89,16 @@ const AdminUsersPage = () => {
     }
   };
 
+  // disables 2fa for the user (removes their TOTP credential)
+  const handleRemoveMfa = async (id) => {
+    try {
+      await adminUsers.removeMfa(id);
+      toast.success('MFA disabled for this user');
+    } catch {
+      toast.error('Disable MFA failed');
+    }
+  };
+
   // permanently deletes a user (after confirmation), then drops the row from local state
   const handleDelete = async (id, username) => {
     const confirmed = await confirmDialog.show(
@@ -108,10 +123,10 @@ const AdminUsersPage = () => {
       {/* create user form */}
       <section className="au-section">
         <h2>Create user</h2>
-        <form onSubmit={handleCreate} className="au-create-form">
-          <input placeholder="email" type="email" required value={form.email}
+        <form onSubmit={handleCreate} className="au-create-form" noValidate>
+          <input placeholder="email" type="email" value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <input placeholder="password" type="password" required value={form.password}
+          <input placeholder="password" type="password" value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })} />
           <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
             {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
@@ -126,7 +141,7 @@ const AdminUsersPage = () => {
         {loading ? <p>Loading…</p> : (
           <table className="au-table">
             <thead>
-              <tr><th>Username</th><th>Roles</th><th>Actions</th></tr>
+              <tr><th>Email</th><th>Roles</th><th>Actions</th></tr>
             </thead>
             <tbody>
               {users.map((u) => {
@@ -137,7 +152,8 @@ const AdminUsersPage = () => {
                 const canDelete = !isSelf && !isServiceAccount;
                 return (
                   <tr key={u.id}>
-                    <td>{u.username}</td>
+                    {/* show the email as the identifier (consistent for everyone); fall back to username */}
+                    <td>{u.email || u.username}</td>
                     <td>{u.roles.join(', ') || '—'}</td>
                     <td>
                       <div className="au-actions">
@@ -148,8 +164,9 @@ const AdminUsersPage = () => {
                         </select>
                         <button onClick={() => handleReset(u.id)}>Reset password</button>
                         <button onClick={() => handleMfa(u.id)}>Require MFA</button>
+                        <button onClick={() => handleRemoveMfa(u.id)}>Remove MFA</button>
                         {canDelete && (
-                          <button className="au-danger" onClick={() => handleDelete(u.id, u.username)}>Delete</button>
+                          <button className="au-danger" onClick={() => handleDelete(u.id, u.email || u.username)}>Delete</button>
                         )}
                       </div>
                     </td>
