@@ -18,9 +18,9 @@ different OAuth2 client types**, each using a different flow with minimal privil
 | 2 | OAuth2 in the security layer | Keycloak issues/signs tokens; every protected call carries a bearer token | whole system |
 | 3 | Resource Server - richer CRUD API | products/variants/cart/checkout/orders/reviews + saga + analytics | [`backend/api-gateway`](backend/api-gateway) |
 | 4 | Roles: more than Admin + User | `admin`, `manager`, `user` (+ technical `analytics-reader`, `catalog-writer`) | [`keycloak/realm-export.json`](keycloak/realm-export.json) |
-| 5 | User management via the Authorization Server API | create user + assign role, change role - gateway proxies the **Keycloak Admin REST API** | [`adminApi.js`](backend/api-gateway/src/adminApi.js) |
+| 5 | User management via the Authorization Server API | create user + assign role, change role, delete user (guarded), require/disable MFA - gateway proxies the **Keycloak Admin REST API** | [`adminApi.js`](backend/api-gateway/src/adminApi.js) |
 | 6 | Password recovery | self-service *Forgot password* + admin-initiated reset email (captured by MailHog) | Keycloak + [`mailhog`](docker-compose.yml) |
-| 7 | 2FA / MFA | TOTP enforced (seeded `mfa@aura.com`, and admin `require-mfa`) | Keycloak OTP policy |
+| 7 | 2FA / MFA | TOTP: enforced (seeded `mfa@aura.com`), admin can require/disable it per user, status shown in the panel | Keycloak OTP policy |
 | 8 | Token validation (server keys **or** introspection) | **both**: JWKS signature validation on all routes + token introspection on `/api/me` | [`auth.js`](backend/api-gateway/src/auth.js) |
 | 9 | Client 1 - SPA, all endpoints | React SPA, Authorization Code + PKCE, uses every endpoint incl. admin user management | [`frontend/`](frontend) |
 | 10 | Client 2 - Server-Side Rendering, selected endpoints | Express + EJS, Authorization Code (confidential), tokens kept server-side | [`ssr-client/`](ssr-client) |
@@ -183,16 +183,23 @@ Admins manage users through the gateway, but the work is performed by the **Keyc
 
 | Endpoint (admin only) | Action |
 |---|---|
-| `GET /api/admin/users` | list users + roles |
+| `GET /api/admin/users` | list users + roles + MFA status |
 | `POST /api/admin/users` | create user and assign a role |
 | `PUT /api/admin/users/:id/role` | change a user's role |
 | `POST /api/admin/users/:id/reset-password` | send a password-reset email |
 | `POST /api/admin/users/:id/require-mfa` | force TOTP enrolment |
+| `POST /api/admin/users/:id/remove-mfa` | disable TOTP (delete the OTP credential) |
+| `DELETE /api/admin/users/:id` | delete a user |
 
 **Password recovery** works two ways - the self-service *Forgot Password?* link and the admin-initiated
 reset - both send an email captured by **MailHog** (http://localhost:8025).
 **2FA/MFA**: TOTP is enforced; `mfa@aura.com` (or any user after `require-mfa`) must enrol an
-authenticator app at next login.
+authenticator app at next login. The admin can also disable it (`remove-mfa`), and the panel shows each
+user's MFA status (`on` / `required` / `off`).
+
+**Delete guards (defense in depth):** the panel hides the delete button for the logged-in admin and for
+machine `service-account-*` identities, **and** the gateway independently rejects those deletions
+(`400`), so the rule holds even if the UI is bypassed.
 
 ---
 
@@ -209,7 +216,36 @@ The Google client id/secret are kept in `.env` (git-ignored) and applied by the 
 
 ---
 
-## 8. Key flows (sequence diagrams)
+## 8. Security considerations & production hardening
+
+This is a graded **dev/demo** environment. The OAuth2/RBAC design is production-shaped, but a few
+settings are deliberately relaxed for local running; this section is explicit about them.
+
+| Topic | In this demo | In production |
+|---|---|---|
+| **Transport (TLS)** | HTTP on `localhost`; Keycloak runs `start-dev`, realm `sslRequired: none` | HTTPS everywhere: Keycloak behind a TLS proxy, `sslRequired: external`, `https://` redirect URIs, `Secure` cookies |
+| **Secrets** | client secrets + Google creds in `.env` (git-ignored) | injected from a secret manager / vault, never in the image or repo |
+| **Token lifetime** | short-lived access tokens, refresh handled per client | same, plus rotation and shorter TTLs |
+
+**Defense in depth.** Every rule is enforced on the **server**, not just in the UI: the SPA hides
+buttons by role, but the gateway re-checks the token's roles (`requireRole`) on every protected route,
+and the user-delete guards (self / service account) are enforced in the gateway too.
+
+**Token integrity & audience.** Tokens are signed by Keycloak (RS256) and verified via JWKS - a client
+cannot forge a token or add roles. The `aud: aura-api` claim means a token minted for another audience
+is rejected even if its signature is valid (prevents token reuse across APIs).
+
+**Auth-code protection.** The Authorization Code flow is protected by `state` (CSRF) and **PKCE**
+(`code_verifier` / `code_challenge`, S256), so an intercepted authorization code cannot be exchanged for
+tokens.
+
+**Token storage per client.** SPA - browser memory (not `localStorage`); SSR - server-side session, the
+browser holds only an httpOnly cookie; b2b - process memory. The Google access token never reaches the
+browser - it is read server-side from Keycloak's broker endpoint.
+
+---
+
+## 9. Key flows (sequence diagrams)
 
 **SPA login - Authorization Code + PKCE**
 ```mermaid
@@ -243,7 +279,7 @@ sequenceDiagram
 
 ---
 
-## 9. Run & demo
+## 10. Run & demo
 
 ```bash
 cp .env.example .env          # optionally add GOOGLE_CLIENT_ID / SECRET for the Google demo
