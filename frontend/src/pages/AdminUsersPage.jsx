@@ -9,6 +9,7 @@ import '../styles/pages/_adminUsers.scss';
 // it lets an admin list users, create them with a role, change roles, send a password reset
 // and force 2fa enrolment - exercising every /api/admin/users endpoint from the spa.
 const ROLES = ['admin', 'manager', 'user'];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const AdminUsersPage = () => {
   const [users, setUsers] = useState([]);
@@ -34,6 +35,11 @@ const AdminUsersPage = () => {
   // creates a user then refreshes the list
   const handleCreate = async (e) => {
     e.preventDefault();
+    // validate the email before hitting keycloak, with a clear message
+    if (!EMAIL_RE.test(form.email.trim())) {
+      toast.error('Please enter a valid email address');
+      return;
+    }
     try {
       // keycloak wants username = email here, so reuse the email if username is left blank
       await adminUsers.createUser({ ...form, username: form.username || form.email });
