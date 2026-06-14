@@ -721,9 +721,28 @@ app.post('/api/admin/users/:id/reset-password', requireAuth, requireRole('admin'
 app.post('/api/admin/users/:id/require-mfa', requireAuth, requireRole('admin'), async (req, res) => {
   try {
     await adminApi.requireMfa(req.params.id);
-    res.json({ status: 'mfa enrolment required at next login' });
+    res.json({ status: 'mfa enrollment required at next login' });
   } catch (e) {
     adminError(res, e, 'admin_require_mfa_failed');
+  }
+});
+
+// permanently delete a user account (admin only).
+//  - an admin cannot delete their own account
+//  - machine identities (service-account-*) belong to the oauth2 clients and must never be removed
+app.delete('/api/admin/users/:id', requireAuth, requireRole('admin'), async (req, res) => {
+  if (req.params.id === req.user.sub) {
+    return sendError(res, 400, 'cannot_delete_self', 'you cannot delete your own account');
+  }
+  try {
+    const target = await adminApi.getUser(req.params.id);
+    if ((target.username || '').startsWith('service-account-')) {
+      return sendError(res, 400, 'cannot_delete_service_account', 'service accounts cannot be deleted');
+    }
+    await adminApi.deleteUser(req.params.id);
+    res.json({ status: 'user deleted' });
+  } catch (e) {
+    adminError(res, e, 'admin_delete_user_failed');
   }
 });
 

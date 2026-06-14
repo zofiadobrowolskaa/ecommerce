@@ -55,13 +55,16 @@ async function getUserRoles(userId) {
 async function listUsers() {
   const { data } = await axios.get(`${ADMIN}/users`, { headers: await authHeader() });
   // resolve each user's app roles in parallel
-  return Promise.all(data.map(async (u) => ({
-    id: u.id,
-    username: u.username,
-    email: u.email,
-    enabled: u.enabled,
-    roles: await getUserRoles(u.id)
-  })));
+  return Promise.all(data.map(async (u) => {
+    const roles = await getUserRoles(u.id);
+    // self-registered customers don't get a directly-mapped app role - they only hold the realm's
+    // default composite (which grants 'user'). show them as 'user' instead of an empty cell.
+    // machine clients (service-account-*) are not customers, so they stay as-is.
+    const display = roles.length === 0 && !(u.username || '').startsWith('service-account-')
+      ? ['user']
+      : roles;
+    return { id: u.id, username: u.username, email: u.email, enabled: u.enabled, roles: display };
+  }));
 }
 
 // creates a user with a permanent password, then assigns the requested role
@@ -107,4 +110,15 @@ async function requireMfa(userId) {
   await axios.put(`${ADMIN}/users/${userId}`, { requiredActions: ['CONFIGURE_TOTP'] }, { headers: await authHeader() });
 }
 
-module.exports = { APP_ROLES, listUsers, createUser, setUserRole, sendPasswordReset, requireMfa };
+// fetches a single user's keycloak representation (used to guard deletion)
+async function getUser(userId) {
+  const { data } = await axios.get(`${ADMIN}/users/${userId}`, { headers: await authHeader() });
+  return data;
+}
+
+// permanently deletes a user account from keycloak
+async function deleteUser(userId) {
+  await axios.delete(`${ADMIN}/users/${userId}`, { headers: await authHeader() });
+}
+
+module.exports = { APP_ROLES, listUsers, getUser, createUser, setUserRole, sendPasswordReset, requireMfa, deleteUser };
