@@ -17,7 +17,7 @@ const VIEW = {
 const CATEGORY_ID_TO_NAME = { 1: 'Rings', 2: 'Earrings', 3: 'Necklaces', 4: 'Bracelets' };
 
 const ProductManagementPage = () => {
-    const { products, deleteProduct, resetAppData } = useAppContext();
+    const { products, deleteProduct } = useAppContext();
     const [currentView, setCurrentView] = useState(VIEW.LIST);
     const [selectedProduct, setSelectedProduct] = useState(null);
 
@@ -61,24 +61,17 @@ const ProductManagementPage = () => {
         );
         if (confirmed) {
             try {
-                // deleteProduct calls DELETE /api/products/:id and updates local state on success
                 await deleteProduct(id);
                 toast.success("Product deleted successfully");
-            } catch {
-                toast.error("Failed to delete product. Please try again.");
+            } catch (err) {
+                // the backend restricts deletion to admins (requireRole('admin')); a manager hitting
+                // this endpoint gets 403, so we surface a clear permission message instead of a generic one.
+                if (err.response?.status === 403) {
+                    toast.error("Only administrators can delete products.");
+                } else {
+                    toast.error("Failed to delete product. Please try again.");
+                }
             }
-        }
-    };
-
-    // factory reset database to default state
-    const handleFactoryReset = async () => {
-        const confirmed = await confirmDialog.show(
-            'Reset Database?',
-            'This will restore all products to their default state (from JSON) and clear all orders. This cannot be undone.'
-        );
-        if (confirmed) {
-            resetAppData();
-            toast.success("Database reset to defaults!");
         }
     };
 
@@ -128,9 +121,6 @@ const ProductManagementPage = () => {
             <div className="page-header">
                 <h1>Product Inventory</h1>
                 <div className="header-actions">
-                    <button onClick={handleFactoryReset} className="btn-reset-data">
-                        ↺ Reset Data
-                    </button>
                     <button onClick={handleCreateClick} className="btn-create-new">
                         + New Product
                     </button>

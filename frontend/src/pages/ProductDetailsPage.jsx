@@ -131,7 +131,10 @@ const ProductDetailsPage = () => {
       return;
     }
 
-    addToCart(product.id, selectedVariantId, qtyNumber, selectedSize);
+    // addToCart returns false for staff accounts (separation of duties); in that case it already
+    // showed an error toast, so we must not also show the "added to cart" confirmation.
+    const added = addToCart(product.id, selectedVariantId, qtyNumber, selectedSize);
+    if (!added) return;
 
     const sizeInfo = selectedSize ? ` size: ${selectedSize}` : '';
     const variantInfo = currentVariant?.color ? ` (${currentVariant.color})` : '';

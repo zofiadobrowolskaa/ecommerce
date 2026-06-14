@@ -149,12 +149,14 @@ export const AppProvider = ({ children }) => {
   }, [buildCartItems, getUserId]);
 
   // add a product variant to the cart, merging quantity if already present
+  // returns true when the item was added, false when it was blocked (so the caller knows
+  // whether to show the "added to cart" confirmation).
   const addToCart = useCallback((productId, variantId, quantity = 1, size = null) => {
     // separation of duties: staff (admin/manager) accounts can browse the store but are not
     // customers, so they cannot place orders. the backend enforces this too (403 on cart/checkout).
     if (isStaff) {
       toast.error('Staff accounts cannot place orders - use a customer account to shop');
-      return;
+      return false;
     }
     const idx = cart.findIndex(
       item => item.productId === productId && item.variantId === variantId && item.size === size
@@ -167,6 +169,7 @@ export const AppProvider = ({ children }) => {
       newCart = [...cart, { productId, variantId, quantity, size }];
     }
     syncCartWithServer(newCart);
+    return true;
   }, [cart, syncCartWithServer, isStaff]);
 
   const removeFromCart = useCallback((productId, variantId, size = null) => {
