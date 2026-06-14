@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { confirmDialog } from '../components/ConfirmDialog';
 import usePagination from '../hooks/usePagination';
@@ -7,15 +7,21 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, Cart
 import '../styles/pages/_adminDashboard.scss';
 import '../styles/pages/_profilePage.scss';
 import toast from 'react-hot-toast';
+import { getAnalytics } from '../api/analytics';
 
 const DashboardPage = () => {
   const { orders, products, removeOrder } = useAppContext();
   
   const [dateRange, setDateRange] = useState('7days');
-  const [customDateRange, setCustomDateRange] = useState({ 
+  const [customDateRange, setCustomDateRange] = useState({
     start: new Date().toISOString().split('T')[0],
     end: new Date().toISOString().split('T')[0]
   });
+
+  const [apiAnalytics, setApiAnalytics] = useState(null);
+  useEffect(() => {
+    getAnalytics().then((res) => setApiAnalytics(res.data)).catch(() => setApiAnalytics(null));
+  }, []);
 
   // filter orders based on selected date range
   const filteredOrders = useMemo(() => {
@@ -300,6 +306,14 @@ const DashboardPage = () => {
           </>
         )}
       </section>
+
+      {apiAnalytics && (
+        <p className="api-source-note">
+          Live API report (/api/analytics): {apiAnalytics.orders?.totalOrders ?? 0} orders ·
+          ${Number(apiAnalytics.orders?.revenue || 0).toFixed(2)} revenue ·
+          {(apiAnalytics.topRatedProducts || []).length} top-rated
+        </p>
+      )}
     </div>
   );
 };

@@ -146,7 +146,7 @@ The API gateway validates every token two ways (the spec allows either; both are
 | `POST /api/reviews/:id/moderate` | admin, manager |
 | `GET/POST /api/cart/...`, `POST /api/checkout`, `GET .../orders`, cancel | user |
 | `GET /api/me` | any authenticated (introspection) |
-| `GET /api/analytics` | analytics-reader |
+| `GET /api/analytics` | admin, analytics-reader |
 | `/api/admin/users/**` | admin |
 
 Expected outcomes: **no token → 401**, **bad/expired token → 401**, **valid token, wrong role → 403**.

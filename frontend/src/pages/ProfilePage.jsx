@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { confirmDialog } from '../components/ConfirmDialog';
 import usePagination from '../hooks/usePagination';
@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import * as Yup from 'yup';
 import { validateEmail } from '../utils/validationUtils';
+import { getMe } from '../api/identity';
 
 const ProfileSchema = Yup.object().shape({
   name: Yup.string()
@@ -46,6 +47,11 @@ const ProfileSchema = Yup.object().shape({
 const ProfilePage = () => {
   const { profile, updateProfile, orders, removeOrder, logout } = useAppContext();
   const [isEditing, setIsEditing] = useState(false);
+  const [me, setMe] = useState(null);
+
+  useEffect(() => {
+    getMe().then((res) => setMe(res.data)).catch(() => setMe(null));
+  }, []);
 
   // filter orders belonging to the current user
   const userOrders = useMemo(() => {
@@ -297,6 +303,12 @@ const ProfilePage = () => {
       <div className="account-actions">
             <button className="logout-btn-large" onClick={handleLogout}>Log Out</button>
         </div>
+
+        {me && (
+          <p className="api-source-note">
+            Session verified by server (/api/me): {me.username} · {(me.roles || []).join(', ') || '—'}
+          </p>
+        )}
     </div>
   );
 };
