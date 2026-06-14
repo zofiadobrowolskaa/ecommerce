@@ -18,7 +18,7 @@ body {
   border-bottom: 1px solid #eee;
   padding: 1.25rem 2rem;
 }
-.nav .brand { font-size: 1.4rem; font-weight: 800; letter-spacing: 3px; color: var(--dark); }
+.nav .brand { font-size: 1.4rem; font-weight: 800; letter-spacing: 1px; color: var(--dark); font-family: 'Alte Haas Grotesk', 'Segoe UI', Tahoma, Arial, sans-serif; }
 .nav .brand:hover { color: var(--dark); }
 .nav .links { display: flex; gap: 1.5rem; margin-right: auto; }
 .nav a {
