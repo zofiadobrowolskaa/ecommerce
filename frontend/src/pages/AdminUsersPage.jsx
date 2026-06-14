@@ -83,6 +83,7 @@ const AdminUsersPage = () => {
   const handleMfa = async (id) => {
     try {
       await adminUsers.requireMfa(id);
+      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, mfa: 'required' } : u)));
       toast.success('MFA enrolment required at next login');
     } catch {
       toast.error('Require MFA failed');
@@ -93,6 +94,7 @@ const AdminUsersPage = () => {
   const handleRemoveMfa = async (id) => {
     try {
       await adminUsers.removeMfa(id);
+      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, mfa: 'off' } : u)));
       toast.success('MFA disabled for this user');
     } catch {
       toast.error('Disable MFA failed');
@@ -141,7 +143,7 @@ const AdminUsersPage = () => {
         {loading ? <p>Loading…</p> : (
           <table className="au-table">
             <thead>
-              <tr><th>Email</th><th>Roles</th><th>Actions</th></tr>
+              <tr><th>Email</th><th>Roles</th><th>MFA</th><th>Actions</th></tr>
             </thead>
             <tbody>
               {users.map((u) => {
@@ -152,9 +154,9 @@ const AdminUsersPage = () => {
                 const canDelete = !isSelf && !isServiceAccount;
                 return (
                   <tr key={u.id}>
-                    {/* show the email as the identifier (consistent for everyone); fall back to username */}
                     <td>{u.email || u.username}</td>
                     <td>{u.roles.join(', ') || '—'}</td>
+                    <td><span className={`au-mfa au-mfa--${u.mfa || 'off'}`}>{u.mfa || 'off'}</span></td>
                     <td>
                       <div className="au-actions">
                         {/* change role */}

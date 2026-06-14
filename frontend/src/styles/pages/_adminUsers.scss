@@ -73,6 +73,19 @@
     }
   }
 
+  .au-mfa {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+
+    &--on       { background: #e3f5e9; color: #1e7e44; }   // configured
+    &--required { background: #fcf3e3; color: #9a6b1e; }   // pending setup
+    &--off      { background: #eee;    color: #888;    }   // none
+  }
+
   .au-actions {
     display: flex;
     gap: 0.5rem;

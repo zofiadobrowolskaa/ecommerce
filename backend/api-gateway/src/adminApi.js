@@ -63,7 +63,14 @@ async function listUsers() {
     const display = roles.length === 0 && !(u.username || '').startsWith('service-account-')
       ? ['user']
       : roles;
-    return { id: u.id, username: u.username, email: u.email, enabled: u.enabled, roles: display };
+    // mfa status, derived cheaply from fields already on the list response
+    // on - the user has a configured TOTP credential
+    // required - admin asked for 2fa but the user has not set it up yet (pending CONFIGURE_TOTP)
+    // off - no 2fa
+    const mfa = u.totp
+      ? 'on'
+      : ((u.requiredActions || []).includes('CONFIGURE_TOTP') ? 'required' : 'off');
+    return { id: u.id, username: u.username, email: u.email, enabled: u.enabled, roles: display, mfa };
   }));
 }
 
