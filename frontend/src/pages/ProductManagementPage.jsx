@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAppContext } from '../context/AppContext';
 import ProductForm from '../components/admin/ProductForm';
+import * as productsApi from '../api/products';
 import { confirmDialog } from '../components/ConfirmDialog';
 import usePagination from '../hooks/usePagination';
 import Pagination from '../components/Pagination';
@@ -36,18 +37,27 @@ const ProductManagementPage = () => {
         setSelectedProduct(null);
     };
 
-    // map backend product shape to form initialData shape and switch to edit view
-    const handleEditClick = (product) => {
+    // map backend product shape to form initialData shape and switch to edit view.
+    // fetch the product detail first so the editor is pre-filled with live per-variant stock
+    // (the source of truth in inventory), not the catalog's static seed value.
+    const handleEditClick = async (product) => {
+        let detail = product;
+        try {
+            const { data } = await productsApi.getProductById(product.id);
+            if (data) detail = data;
+        } catch {
+            // fall back to the list row if the detail call fails
+        }
         setSelectedProduct({
             _id: product.id,
             id: product.sku,
             name: product.name,
             category: CATEGORY_ID_TO_NAME[product.category_id] || '',
             price: product.price,
-            description: product.description || '',
-            variants: product.variants || [],
-            aboutMaterials: product.aboutMaterials || {},
-            gallery: product.gallery || [],
+            description: detail.description || product.description || '',
+            variants: detail.variants || product.variants || [],
+            aboutMaterials: detail.aboutMaterials || product.aboutMaterials || {},
+            gallery: detail.gallery || product.gallery || [],
             tags: Array.isArray(product.tags) ? product.tags : [],
             rating: product.rating || 4.5,
         });

@@ -270,7 +270,9 @@ app.put('/api/products/:id', requireAuth, requireRole('admin', 'manager'), async
         return {
           sku: variantSku,
           price: Number(price) + Number(v.priceAdjustment || 0),
-          stock: stockBySku[variantSku] ?? 0, // preserve current stock or default to 0 for new variants
+          // use the stock set in the editor (it is pre-filled with the live value, so an unchanged
+          // edit is a no-op); fall back to the current stock if the client did not send one.
+          stock: v.stock != null ? Number(v.stock) : (stockBySku[variantSku] ?? 0),
           label: v.color ? String(v.color) : String(v.id)
         };
       });
@@ -598,6 +600,26 @@ app.get('/api/products/:id', async (req, res) => {
       catalogData = await catResponse.json();
     }
 
+    // merge live per-variant stock (postgres is the source of truth) onto the catalog variants,
+    // so callers - notably the admin editor - see and can adjust the real inventory numbers
+    // instead of the catalog's static value.
+    let variants = catalogData.variants || [];
+    try {
+      const invVarRes = await fetch(`${INVENTORY_SERVICE}/products/${numericId}/variants`);
+      if (invVarRes.ok) {
+        const invVariants = await invVarRes.json();
+        const stockBySku = {};
+        (invVariants || []).forEach((v) => { stockBySku[v.sku] = v.stock; });
+        variants = variants.map((v) => {
+          // inventory tracks variants by the composite sku "<productSku>__<variantId>"
+          const liveStock = stockBySku[`${inventoryData.sku}__${v.id}`];
+          return liveStock != null ? { ...v, stock: liveStock } : v;
+        });
+      }
+    } catch (_) {
+      // if inventory variants are unavailable, fall back to the catalog's stored stock
+    }
+
     // merge inventory and catalog data into single object
     const aggregatedProduct = {
       ...inventoryData,
@@ -605,8 +627,8 @@ app.get('/api/products/:id', async (req, res) => {
       specs: catalogData.specs || {},
       gallery: catalogData.gallery || [],
       reviews: catalogData.reviews || [],
-      // attach variants from catalog
-      variants: catalogData.variants || [],
+      // attach variants from catalog, enriched with live stock
+      variants,
       // attach material details
       aboutMaterials: catalogData.aboutMaterials || {}
     };
