@@ -270,7 +270,9 @@ app.put('/api/products/:id', requireAuth, requireRole('admin', 'manager'), async
         return {
           sku: variantSku,
           price: Number(price) + Number(v.priceAdjustment || 0),
-          stock: stockBySku[variantSku] ?? 0, // preserve current stock or default to 0 for new variants
+          // use the stock set in the editor (it is pre-filled with the live value, so an unchanged
+          // edit is a no-op); fall back to the current stock if the client did not send one.
+          stock: v.stock != null ? Number(v.stock) : (stockBySku[variantSku] ?? 0),
           label: v.color ? String(v.color) : String(v.id)
         };
       });
@@ -598,6 +600,26 @@ app.get('/api/products/:id', async (req, res) => {
       catalogData = await catResponse.json();
     }
 
+    // merge live per-variant stock (postgres is the source of truth) onto the catalog variants,
+    // so callers - notably the admin editor - see and can adjust the real inventory numbers
+    // instead of the catalog's static value.
+    let variants = catalogData.variants || [];
+    try {
+      const invVarRes = await fetch(`${INVENTORY_SERVICE}/products/${numericId}/variants`);
+      if (invVarRes.ok) {
+        const invVariants = await invVarRes.json();
+        const stockBySku = {};
+        (invVariants || []).forEach((v) => { stockBySku[v.sku] = v.stock; });
+        variants = variants.map((v) => {
+          // inventory tracks variants by the composite sku "<productSku>__<variantId>"
+          const liveStock = stockBySku[`${inventoryData.sku}__${v.id}`];
+          return liveStock != null ? { ...v, stock: liveStock } : v;
+        });
+      }
+    } catch (_) {
+      // if inventory variants are unavailable, fall back to the catalog's stored stock
+    }
+
     // merge inventory and catalog data into single object
     const aggregatedProduct = {
       ...inventoryData,
@@ -605,8 +627,8 @@ app.get('/api/products/:id', async (req, res) => {
       specs: catalogData.specs || {},
       gallery: catalogData.gallery || [],
       reviews: catalogData.reviews || [],
-      // attach variants from catalog
-      variants: catalogData.variants || [],
+      // attach variants from catalog, enriched with live stock
+      variants,
       // attach material details
       aboutMaterials: catalogData.aboutMaterials || {}
     };
@@ -721,9 +743,38 @@ app.post('/api/admin/users/:id/reset-password', requireAuth, requireRole('admin'
 app.post('/api/admin/users/:id/require-mfa', requireAuth, requireRole('admin'), async (req, res) => {
   try {
     await adminApi.requireMfa(req.params.id);
-    res.json({ status: 'mfa enrolment required at next login' });
+    res.json({ status: 'mfa enrollment required at next login' });
   } catch (e) {
     adminError(res, e, 'admin_require_mfa_failed');
+  }
+});
+
+// disable 2fa (totp) for a user (admin only)
+app.post('/api/admin/users/:id/remove-mfa', requireAuth, requireRole('admin'), async (req, res) => {
+  try {
+    await adminApi.removeMfa(req.params.id);
+    res.json({ status: 'mfa disabled' });
+  } catch (e) {
+    adminError(res, e, 'admin_remove_mfa_failed');
+  }
+});
+
+// permanently delete a user account (admin only).
+//  - an admin cannot delete their own account
+//  - machine identities (service-account-*) belong to the oauth2 clients and must never be removed
+app.delete('/api/admin/users/:id', requireAuth, requireRole('admin'), async (req, res) => {
+  if (req.params.id === req.user.sub) {
+    return sendError(res, 400, 'cannot_delete_self', 'you cannot delete your own account');
+  }
+  try {
+    const target = await adminApi.getUser(req.params.id);
+    if ((target.username || '').startsWith('service-account-')) {
+      return sendError(res, 400, 'cannot_delete_service_account', 'service accounts cannot be deleted');
+    }
+    await adminApi.deleteUser(req.params.id);
+    res.json({ status: 'user deleted' });
+  } catch (e) {
+    adminError(res, e, 'admin_delete_user_failed');
   }
 });
 

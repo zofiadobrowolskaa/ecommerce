@@ -43,6 +43,17 @@
       background: $accent-color;
       border-color: $accent-color;
     }
+
+    // destructive action (delete user) stands out in red
+    &.au-danger {
+      background: #c0392b;
+      border-color: #c0392b;
+
+      &:hover {
+        background: #a93226;
+        border-color: #a93226;
+      }
+    }
   }
 
   .au-table {
@@ -60,6 +71,19 @@
       border-top: 1px solid #eee;
       vertical-align: middle;
     }
+  }
+
+  .au-mfa {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+
+    &--on       { background: #e3f5e9; color: #1e7e44; }   // configured
+    &--required { background: #fcf3e3; color: #9a6b1e; }   // pending setup
+    &--off      { background: #eee;    color: #888;    }   // none
   }
 
   .au-actions {

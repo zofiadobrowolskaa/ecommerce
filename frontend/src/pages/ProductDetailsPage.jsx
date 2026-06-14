@@ -107,6 +107,14 @@ const ProductDetailsPage = () => {
   const basePrice = Number(product.price) || 0;
   const finalPrice = basePrice + (currentVariant?.priceAdjustment || 0);
 
+  // available stock for the selected variant (falls back to the product total). used to clamp the
+  // quantity field so the user can never request more than exists - matching the cart's stock guard.
+  const variantStock = Number(currentVariant?.stock);
+  const productStock = Number(product.stock);
+  const availableStock = Number.isFinite(variantStock) && variantStock >= 0
+    ? variantStock
+    : (Number.isFinite(productStock) && productStock >= 0 ? productStock : 999);
+
   // update variant selection and reset dependent state
   const handleVariantChange = (newVariantId) => {
     navigate(`/products/${id}/${newVariantId}`);
@@ -131,7 +139,10 @@ const ProductDetailsPage = () => {
       return;
     }
 
-    addToCart(product.id, selectedVariantId, qtyNumber, selectedSize);
+    // addToCart returns false for staff accounts (separation of duties); in that case it already
+    // showed an error toast, so we must not also show the "added to cart" confirmation.
+    const added = addToCart(product.id, selectedVariantId, qtyNumber, selectedSize);
+    if (!added) return;
 
     const sizeInfo = selectedSize ? ` size: ${selectedSize}` : '';
     const variantInfo = currentVariant?.color ? ` (${currentVariant.color})` : '';
@@ -201,18 +212,24 @@ const ProductDetailsPage = () => {
             <input
               type="number"
               min="0"
-              max="999"
+              max={Math.max(1, availableStock)}
               value={quantity}
               onChange={(e) => {
                 const val = e.target.value;
 
                 if (val === '') {
                   setQuantity('');
+                  return;
+                }
+                const numVal = Number(val);
+                if (isNaN(numVal) || numVal < 0) return;
+                // clamp to available stock and tell the user, instead of letting them type more
+                // than exists and only failing later at checkout.
+                if (numVal > availableStock) {
+                  setQuantity(availableStock);
+                  toast.error(`Only ${availableStock} in stock`, { id: 'stock-limit' });
                 } else {
-                  const numVal = Number(val);
-                  if (!isNaN(numVal) && numVal >= 0) {
-                    setQuantity(numVal);
-                  }
+                  setQuantity(numVal);
                 }
               }}
               onBlur={() => {

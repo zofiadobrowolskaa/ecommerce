@@ -149,12 +149,40 @@ export const AppProvider = ({ children }) => {
   }, [buildCartItems, getUserId]);
 
   // add a product variant to the cart, merging quantity if already present
+  // best available stock figure for a product variant: the variant's own stock when known,
+  // otherwise the product's aggregate stock. used to stop the cart from exceeding what the
+  // backend can actually fulfil (which would otherwise only fail late, with a 409 at checkout).
+  const availableStock = useCallback((productId, variantId) => {
+    const product = products.find(p => p.id == productId);
+    if (!product) return Infinity;
+    const variant = product.variants?.find(v => v.id === variantId);
+    const v = Number(variant?.stock);
+    if (Number.isFinite(v) && v >= 0) return v;
+    const p = Number(product.stock);
+    return Number.isFinite(p) && p >= 0 ? p : Infinity;
+  }, [products]);
+
+  // returns true when the item was added, false when it was blocked (so the caller knows
+  // whether to show the "added to cart" confirmation).
   const addToCart = useCallback((productId, variantId, quantity = 1, size = null) => {
     // separation of duties: staff (admin/manager) accounts can browse the store but are not
     // customers, so they cannot place orders. the backend enforces this too (403 on cart/checkout).
     if (isStaff) {
       toast.error('Staff accounts cannot place orders - use a customer account to shop');
-      return;
+      return false;
+    }
+    // stock guard: never let the quantity of a variant in the cart exceed its available stock,
+    // so the customer gets a clear message here instead of a confusing payment error at checkout.
+    const limit = availableStock(productId, variantId);
+    const inCart = cart
+      .filter(item => item.productId === productId && item.variantId === variantId)
+      .reduce((sum, item) => sum + item.quantity, 0);
+    if (inCart + quantity > limit) {
+      const remaining = Math.max(0, limit - inCart);
+      toast.error(remaining > 0
+        ? `Only ${remaining} more of this item are in stock`
+        : 'This item is out of stock');
+      return false;
     }
     const idx = cart.findIndex(
       item => item.productId === productId && item.variantId === variantId && item.size === size
@@ -167,7 +195,8 @@ export const AppProvider = ({ children }) => {
       newCart = [...cart, { productId, variantId, quantity, size }];
     }
     syncCartWithServer(newCart);
-  }, [cart, syncCartWithServer, isStaff]);
+    return true;
+  }, [cart, syncCartWithServer, isStaff, availableStock]);
 
   const removeFromCart = useCallback((productId, variantId, size = null) => {
     const newCart = cart.filter(
@@ -178,13 +207,23 @@ export const AppProvider = ({ children }) => {
 
   const updateQuantity = useCallback((productId, variantId, newQuantity, size = null) => {
     if (newQuantity <= 0) return removeFromCart(productId, variantId, size);
+    // stock guard: cap the new quantity so this variant (summed across sizes) never exceeds stock.
+    const limit = availableStock(productId, variantId);
+    const otherSizesQty = cart
+      .filter(item => item.productId === productId && item.variantId === variantId && item.size !== size)
+      .reduce((sum, item) => sum + item.quantity, 0);
+    let qty = newQuantity;
+    if (otherSizesQty + qty > limit) {
+      qty = Math.max(1, limit - otherSizesQty);
+      toast.error(`Only ${limit} of this item are in stock`);
+    }
     const newCart = cart.map(item =>
       (item.productId === productId && item.variantId === variantId && item.size === size)
-        ? { ...item, quantity: newQuantity }
+        ? { ...item, quantity: qty }
         : item
     );
     syncCartWithServer(newCart);
-  }, [cart, removeFromCart, syncCartWithServer]);
+  }, [cart, removeFromCart, syncCartWithServer, availableStock]);
 
   const applyDiscount = useCallback((code) => {
     if (code === 'AURA20') {
