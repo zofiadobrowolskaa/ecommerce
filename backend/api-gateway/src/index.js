@@ -666,10 +666,10 @@ app.get('/api/me', requireAuthIntrospection, (req, res) => {
   res.json({ sub: req.user.sub, username: req.user.username, roles: req.user.roles });
 });
 
-// machine-to-machine analytics feed: combines the postgres order report (prisma raw sql) with the
-// mongo top-rated products (aggregation pipeline). gated to the analytics-reader role, which is held
-// only by the b2b client's service account - demonstrating minimal privileges for the client-credentials flow.
-app.get('/api/analytics', requireAuth, requireRole('analytics-reader'), async (req, res) => {
+// analytics feed: combines the postgres order report (prisma raw sql) with the mongo top-rated
+// products (aggregation pipeline). the machine b2b client reads it via the narrow analytics-reader
+// role (minimal privilege for client-credentials); admins also read it to power the SPA dashboard.
+app.get('/api/analytics', requireAuth, requireRole('admin', 'analytics-reader'), async (req, res) => {
   try {
     // pull both reports in parallel from the two domain services
     const [ordersRes, ratingsRes] = await Promise.all([

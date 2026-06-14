@@ -1,5 +1,12 @@
 @use '../variables' as *;
 
+.api-source-note {
+    margin-top: $spacing-unit * 2;
+    text-align: center;
+    color: #aaa;
+    font-size: 0.78rem;
+}
+
 .profile-page {
     max-width: 900px;
     margin: $spacing-unit * 3 auto;
