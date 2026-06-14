@@ -23,6 +23,10 @@ const EditorVariantSchema = Yup.object().shape({
     priceAdjustment: Yup.number()
         .min(0, 'Price adjustment cannot be negative')
         .required('Price adjustment is required'),
+    stock: Yup.number()
+        .integer('Stock must be a whole number')
+        .min(0, 'Stock cannot be negative')
+        .required('Stock is required'),
     size: Yup.string(),
     imageUrl: Yup.string()
         .required('Image path is required')
@@ -64,6 +68,7 @@ const ProductForm = ({ initialData, onSuccess, onCancel }) => {
             id: '',
             color: '',
             priceAdjustment: 0,
+            stock: '',
             imageUrl: '',
             size: ''
         }
@@ -92,6 +97,7 @@ const ProductForm = ({ initialData, onSuccess, onCancel }) => {
             const formattedVariant = {
                 ...newVariant,
                 priceAdjustment: Number(newVariant.priceAdjustment),
+                stock: Number(newVariant.stock),
                 size: newVariant.size
                     ? (newVariant.size.includes(',')
                         ? newVariant.size.split(',').map(s => s.trim()).filter(Boolean)
@@ -114,6 +120,7 @@ const ProductForm = ({ initialData, onSuccess, onCancel }) => {
                 id: '',
                 color: '',
                 priceAdjustment: 0,
+                stock: '',
                 imageUrl: '',
                 size: ''
             });
@@ -258,6 +265,7 @@ const ProductForm = ({ initialData, onSuccess, onCancel }) => {
                                                             <th>ID</th>
                                                             <th>Color</th>
                                                             <th>+Price</th>
+                                                            <th>Stock</th>
                                                             <th>Image</th>
                                                             <th>Actions</th>
                                                         </tr>
@@ -268,6 +276,7 @@ const ProductForm = ({ initialData, onSuccess, onCancel }) => {
                                                                 <td>{v.id}</td>
                                                                 <td>{v.color}</td>
                                                                 <td>+${v.priceAdjustment}</td>
+                                                                <td>{v.stock ?? 0}</td>
                                                                 <td>{v.imageUrl && <img src={v.imageUrl} alt="prev" className="mini-thumb" />}</td>
                                                                 <td>
                                                                     <button 
@@ -324,13 +333,24 @@ const ProductForm = ({ initialData, onSuccess, onCancel }) => {
                                                 </div>
                                                 <div className="v-field">
                                                     <label>+ Price ($)</label>
-                                                    <Field 
-                                                        type="number" 
-                                                        name="editorVariant.priceAdjustment" 
-                                                        placeholder="0" 
+                                                    <Field
+                                                        type="number"
+                                                        name="editorVariant.priceAdjustment"
+                                                        placeholder="0"
                                                         className={touched.editorVariant?.priceAdjustment && errors.editorVariant?.priceAdjustment ? 'input-error' : ''}
                                                     />
                                                     <ErrorMessage name="editorVariant.priceAdjustment" component="div" className="error-message" />
+                                                </div>
+                                                <div className="v-field">
+                                                    <label>Stock *</label>
+                                                    <Field
+                                                        type="number"
+                                                        name="editorVariant.stock"
+                                                        min="0"
+                                                        placeholder="e.g. 100"
+                                                        className={touched.editorVariant?.stock && errors.editorVariant?.stock ? 'input-error' : ''}
+                                                    />
+                                                    <ErrorMessage name="editorVariant.stock" component="div" className="error-message" />
                                                 </div>
                                             </div>
 
