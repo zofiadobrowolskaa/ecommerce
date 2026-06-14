@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import * as adminUsers from '../api/adminUsers';
+import { confirmDialog } from '../components/ConfirmDialog';
+import keycloak from '../auth/keycloak';
 import '../styles/pages/_adminUsers.scss';
 
 // admin panel page that drives the keycloak-backed user management endpoints.
@@ -43,12 +45,14 @@ const AdminUsersPage = () => {
     }
   };
 
-  // switches a user's role via the admin api
+  // switches a user's role via the admin api.
+  // update just the affected row in place instead of reloading the whole list, so the table
+  // does not flash through a "Loading…" state on every role change.
   const handleRole = async (id, role) => {
     try {
       await adminUsers.changeRole(id, role);
+      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, roles: [role] } : u)));
       toast.success('Role updated');
-      load();
     } catch {
       toast.error('Role change failed');
     }
@@ -74,6 +78,23 @@ const AdminUsersPage = () => {
     }
   };
 
+  // permanently deletes a user (after confirmation), then drops the row from local state
+  const handleDelete = async (id, username) => {
+    const confirmed = await confirmDialog.show(
+      'Delete user',
+      `Permanently delete "${username}"? This cannot be undone.`
+    );
+    if (!confirmed) return;
+    try {
+      await adminUsers.deleteUser(id);
+      setUsers((prev) => prev.filter((u) => u.id !== id));
+      toast.success('User deleted');
+    } catch (err) {
+      // surface the backend guard message (e.g. self / service-account deletion blocked)
+      toast.error(err.response?.data?.details || 'Delete failed');
+    }
+  };
+
   return (
     <div className="admin-users-page">
       <h1>User Management</h1>
@@ -84,7 +105,7 @@ const AdminUsersPage = () => {
         <form onSubmit={handleCreate} className="au-create-form">
           <input placeholder="email" type="email" required value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <input placeholder="password" type="text" required value={form.password}
+          <input placeholder="password" type="password" required value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })} />
           <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
             {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
@@ -102,23 +123,33 @@ const AdminUsersPage = () => {
               <tr><th>Username</th><th>Roles</th><th>Actions</th></tr>
             </thead>
             <tbody>
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td>{u.username}</td>
-                  <td>{u.roles.join(', ') || '—'}</td>
-                  <td>
-                    <div className="au-actions">
-                      {/* change role */}
-                      <select defaultValue="" onChange={(e) => e.target.value && handleRole(u.id, e.target.value)}>
-                        <option value="" disabled>set role…</option>
-                        {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-                      </select>
-                      <button onClick={() => handleReset(u.id)}>Reset password</button>
-                      <button onClick={() => handleMfa(u.id)}>Require MFA</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {users.map((u) => {
+                // a delete must not target the logged-in admin (self) nor a machine identity
+                // (service-account-*), which belongs to an oauth2 client - so hide the button there.
+                const isSelf = u.id === keycloak.subject;
+                const isServiceAccount = (u.username || '').startsWith('service-account-');
+                const canDelete = !isSelf && !isServiceAccount;
+                return (
+                  <tr key={u.id}>
+                    <td>{u.username}</td>
+                    <td>{u.roles.join(', ') || '—'}</td>
+                    <td>
+                      <div className="au-actions">
+                        {/* change role */}
+                        <select defaultValue="" onChange={(e) => e.target.value && handleRole(u.id, e.target.value)}>
+                          <option value="" disabled>set role…</option>
+                          {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                        </select>
+                        <button onClick={() => handleReset(u.id)}>Reset password</button>
+                        <button onClick={() => handleMfa(u.id)}>Require MFA</button>
+                        {canDelete && (
+                          <button className="au-danger" onClick={() => handleDelete(u.id, u.username)}>Delete</button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

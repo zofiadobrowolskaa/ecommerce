@@ -43,6 +43,17 @@
       background: $accent-color;
       border-color: $accent-color;
     }
+
+    // destructive action (delete user) stands out in red
+    &.au-danger {
+      background: #c0392b;
+      border-color: #c0392b;
+
+      &:hover {
+        background: #a93226;
+        border-color: #a93226;
+      }
+    }
   }
 
   .au-table {

@@ -11,3 +11,5 @@ export const changeRole = (id, role) => api.put(`/api/admin/users/${id}/role`, {
 export const resetPassword = (id) => api.post(`/api/admin/users/${id}/reset-password`);
 
 export const requireMfa = (id) => api.post(`/api/admin/users/${id}/require-mfa`);
+
+export const deleteUser = (id) => api.delete(`/api/admin/users/${id}`);
