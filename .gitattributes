@@ -1,0 +1,2 @@
+# keep shell scripts as LF (Windows would add CRLF and break them inside Linux containers)
+*.sh text eol=lf
