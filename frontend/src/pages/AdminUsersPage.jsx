@@ -159,8 +159,7 @@ const AdminUsersPage = () => {
                     <td><span className={`au-mfa au-mfa--${u.mfa || 'off'}`}>{u.mfa || 'off'}</span></td>
                     <td>
                       <div className="au-actions">
-                        {/* change role */}
-                        <select defaultValue="" onChange={(e) => e.target.value && handleRole(u.id, e.target.value)}>
+                        <select value="" onChange={(e) => e.target.value && handleRole(u.id, e.target.value)}>
                           <option value="" disabled>set role…</option>
                           {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                         </select>
