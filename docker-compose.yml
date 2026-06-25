@@ -29,6 +29,9 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+    # persist catalog details + reviews
+    volumes:
+      - mongodb-data:/data/db
     # ping database to verify health status
     healthcheck:
       test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
@@ -174,6 +177,9 @@ services:
       POSTGRES_USER: ${KC_DB_USER}
       POSTGRES_PASSWORD: ${KC_DB_PASSWORD}
       POSTGRES_DB: ${KC_DB_NAME}
+    # persist keycloak state (registered accounts, sessions)
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
     # only mark healthy once keycloak's database is ready to accept connections
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${KC_DB_USER} -d ${KC_DB_NAME}"]
@@ -308,5 +314,11 @@ services:
       api-gateway:
         condition: service_healthy
 
+# named volumes survive docker compose down; only docker compose down -v removes them.
+# postgres-data -> ecommerce orders/products
+# mongodb-data -> catalog details + reviews
+# keycloak-db-data -> registered accounts/sessions
 volumes:
   postgres-data:
+  mongodb-data:
+  keycloak-db-data:
